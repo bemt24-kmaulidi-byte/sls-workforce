@@ -9,6 +9,7 @@ import { ASSIGNMENT_TYPES, LEAVE_KINDS } from '@/lib/constants';
 import { fmtDate, fmtDateTime } from '@/lib/utils';
 import { Badge, Button, Card, Empty, ErrorBox, Loading, PageHeader, Tabs } from '@/components/ui';
 import { ApprovalBadge, AvailabilityBadge, EmploymentBadge, SuspensionBadge, VerifiedTag } from '@/components/badges';
+import { IdStatus } from '@/components/id-photo';
 import { DL, DocumentsPanel, PhoneLink, Timeline, type PickedEmployee } from '@/components/common';
 import { AvailabilityModal, EndAssignmentModal, LeaveModal, SuspensionModal } from '@/components/employee-actions';
 
@@ -79,7 +80,9 @@ export default function EmployeeProfile() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <PhoneLink phone={o.phone} />
         {o.alt_phone && <PhoneLink phone={o.alt_phone} />}
+        <IdStatus candidateId={o.candidate_id} />
         <span className="flex-1" />
+        <Link href={`/communication/queries?new=${o.candidate_id}`} className="btn-secondary btn-sm">Raise query</Link>
         {!deployed && !suspended && o.employment_status !== 'ended' && <Link href={`/deployments/new?employee=${o.id}`} className="btn-primary btn-sm">Assign to client</Link>}
         {deployed && !suspended && <Link href={`/deployments/transfer?employee=${o.id}`} className="btn-primary btn-sm">Transfer</Link>}
         {deployed && <Button small variant="secondary" onClick={() => setModal('end')}>End assignment</Button>}

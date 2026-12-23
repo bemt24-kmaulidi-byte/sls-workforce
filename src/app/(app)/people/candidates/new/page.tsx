@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { DISTRICTS, JOB_CATEGORIES } from '@/lib/constants';
 import { errMsg, normalizePhone, todayISO } from '@/lib/utils';
 import { uploadDocument, validateFile } from '@/lib/storage';
+import { IdPhotoPicker } from '@/components/id-photo';
 import { Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, useToast } from '@/components/ui';
 
 type Qual = { kind: 'academic' | 'professional' | 'experience'; title: string; institution: string; period: string };
@@ -25,6 +26,8 @@ function NewCandidate() {
   });
   const [quals, setQuals] = useState<Qual[]>([{ kind: 'academic', title: '', institution: '', period: '' }]);
   const [cv, setCv] = useState<File | null>(null);
+  const [idFront, setIdFront] = useState<File | null>(null);
+  const [idBack, setIdBack] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dupId, setDupId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,11 +77,23 @@ function NewCandidate() {
       return toast.error(errMsg(error));
     }
     const id = data as string;
-    if (cv && user) {
-      try {
-        await uploadDocument(cv, 'CV', { candidate_id: id }, user.id);
-      } catch (e) {
-        toast.error('Candidate saved, but the CV could not be uploaded: ' + errMsg(e));
+    if (user && (cv || idFront || idBack)) {
+      const failed: string[] = [];
+      const jobs: [File | null, string, string][] = [
+        [idFront, 'National ID (front)', 'National ID front'],
+        [idBack, 'National ID (back)', 'National ID back'],
+        [cv, 'CV', 'CV'],
+      ];
+      for (const [file, type, label] of jobs) {
+        if (!file) continue;
+        try {
+          await uploadDocument(file, type, { candidate_id: id }, user.id);
+        } catch (e) {
+          failed.push(`${label}: ${errMsg(e)}`);
+        }
+      }
+      if (failed.length) {
+        toast.error('Candidate saved, but some files could not be uploaded. Add them from the profile. ' + failed.join('; '));
         router.replace(`/people/candidates/${id}`);
         return;
       }
@@ -142,6 +157,16 @@ function NewCandidate() {
           <Field label="Residential address">
             <Input value={f.address} onChange={set('address')} />
           </Field>
+        </div>
+      </Card>
+
+      <Card title="National ID">
+        <p className="mb-3 text-sm text-slate-600">
+          Take a photo of the national ID, front and back, with the phone camera. The photos are kept in the private document store and only SLS staff can open them.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <IdPhotoPicker label="Front of ID" file={idFront} onChange={setIdFront} />
+          <IdPhotoPicker label="Back of ID" file={idBack} onChange={setIdBack} />
         </div>
       </Card>
 

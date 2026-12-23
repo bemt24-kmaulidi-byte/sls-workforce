@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { FileText, MessageCircle, Phone, Trash2, Upload, X } from 'lucide-react';
+import { Camera, FileText, MessageCircle, Phone, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth';
 import { useDebounced, useQuery, unwrap } from '@/lib/hooks';
 import { cleanSearch, errMsg, fmtDate, fmtDateTime, telHref, todayISO, waHref } from '@/lib/utils';
-import { ALLOWED_EXT, deleteDocument, openDocument, uploadDocument, type DocOwner } from '@/lib/storage';
+import { ALLOWED_EXT, compressImage, deleteDocument, openDocument, uploadDocument, type DocOwner } from '@/lib/storage';
 import { CALL_OUTCOMES, DOC_TYPES } from '@/lib/constants';
 import { Button, Empty, Field, Input, Loading, Modal, Select, Textarea, useToast } from './ui';
 
@@ -251,6 +251,7 @@ export function DocumentsPanel({
   const { user } = useAuth();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState(types[0]);
   const [busy, setBusy] = useState(false);
   const ownerKey = JSON.stringify(owner);
@@ -267,7 +268,7 @@ export function DocumentsPanel({
     if (!file || !user) return;
     setBusy(true);
     try {
-      await uploadDocument(file, docType, owner, user.id);
+      await uploadDocument(await compressImage(file), docType, owner, user.id);
       toast.success('Document uploaded');
       reload();
     } catch (e) {
@@ -275,6 +276,7 @@ export function DocumentsPanel({
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
+      if (camRef.current) camRef.current.value = '';
     }
   };
 
@@ -294,6 +296,10 @@ export function DocumentsPanel({
           accept={ALLOWED_EXT.map((e) => '.' + e).join(',')}
           onChange={(e) => onFile(e.target.files?.[0])}
         />
+        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+        <Button variant="secondary" small loading={busy} onClick={() => camRef.current?.click()}>
+          <Camera className="h-3.5 w-3.5" /> Take photo
+        </Button>
         <Button variant="secondary" small loading={busy} onClick={() => fileRef.current?.click()}>
           <Upload className="h-3.5 w-3.5" /> Upload
         </Button>

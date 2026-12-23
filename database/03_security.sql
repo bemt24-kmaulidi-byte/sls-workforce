@@ -93,6 +93,18 @@ create policy "management read audit" on audit_logs for select to authenticated 
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated, service_role;
 
+-- The server-side admin key (service_role) needs table access for user creation scripts.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+-- Logged-in users need table privileges; row level security above decides what they can actually see or change.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+
+
 -- Internal helpers (names start with "_") and trigger functions are not callable by users
 do $$
 declare f record;

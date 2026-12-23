@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  createContext, useCallback, useContext, useEffect, useState,
+  createContext, useCallback, useContext, useEffect, useState, type ComponentType,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
@@ -102,18 +102,32 @@ export function Badge({ tone = 'slate', children, className }: { tone?: Tone; ch
 }
 
 export function StatCard({
-  label, value, href, tone = 'slate', hint,
-}: { label: string; value: ReactNode; href?: string; tone?: Tone; hint?: string }) {
-  const accent: Record<Tone, string> = {
-    slate: 'border-l-slate-300', green: 'border-l-emerald-500', amber: 'border-l-amber-500', red: 'border-l-red-500',
-    blue: 'border-l-sky-500', indigo: 'border-l-indigo-500', purple: 'border-l-purple-500', teal: 'border-l-teal-500',
-    rose: 'border-l-rose-500',
+  label, value, href, tone = 'slate', hint, icon: Icon,
+}: { label: string; value: ReactNode; href?: string; tone?: Tone; hint?: string; icon?: ComponentType<{ className?: string }> }) {
+  const tile: Record<Tone, string> = {
+    slate: 'bg-slate-100 text-slate-600', green: 'bg-emerald-100 text-emerald-700', amber: 'bg-amber-100 text-amber-700',
+    red: 'bg-red-100 text-red-700', blue: 'bg-sky-100 text-sky-700', indigo: 'bg-indigo-100 text-indigo-700',
+    purple: 'bg-sls-100 text-sls-700', teal: 'bg-teal-100 text-teal-700', rose: 'bg-rose-100 text-rose-700',
+  };
+  const bar: Record<Tone, string> = {
+    slate: 'bg-slate-300', green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-sky-500',
+    indigo: 'bg-indigo-500', purple: 'bg-sls-500', teal: 'bg-teal-500', rose: 'bg-rose-500',
   };
   const inner = (
-    <div className={cn('card border-l-4 p-3.5 transition', accent[tone], href && 'hover:shadow-md')}>
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+    <div className={cn('card relative overflow-hidden p-4 transition', href && 'hover:-translate-y-0.5 hover:shadow-lg')}>
+      <span className={cn('absolute inset-x-0 top-0 h-1', bar[tone])} />
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-500">{label}</p>
+          <p className="mt-1.5 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
+          {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+        </div>
+        {Icon && (
+          <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tile[tone])}>
+            <Icon className="h-5 w-5" />
+          </span>
+        )}
+      </div>
     </div>
   );
   return href ? <Link href={href} className="block">{inner}</Link> : inner;
@@ -146,7 +160,7 @@ export function SubNav({ items }: { items: { href: string; label: string; badge?
             href={it.href}
             className={cn(
               'flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium',
-              active ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800',
+              active ? 'border-sls-600 text-sls-800' : 'border-transparent text-slate-500 hover:text-slate-800',
             )}
           >
             {it.label}

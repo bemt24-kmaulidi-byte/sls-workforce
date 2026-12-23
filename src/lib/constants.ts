@@ -88,7 +88,7 @@ export const TRANSFER_REASONS = [
   'Other',
 ];
 
-export const DOC_TYPES = ['CV', 'ID / identification', 'Certificate', 'Contract', 'Medical note', 'Letter', 'Other'];
+export const DOC_TYPES = ['CV', 'National ID (front)', 'National ID (back)', 'ID / identification', 'Certificate', 'Contract', 'Medical note', 'Letter', 'Other'];
 
 export const JOB_CATEGORIES = [
   'Factory & Production',
@@ -111,3 +111,22 @@ export const DISTRICTS = [
 ];
 
 export const IDLE_TIMEOUT_MINUTES = 20;
+
+export const QUERY_STATUS: Record<string, { label: string; tone: Tone }> = {
+  open: { label: 'Open', tone: 'red' },
+  in_progress: { label: 'In progress', tone: 'blue' },
+  waiting: { label: 'Waiting for reply', tone: 'amber' },
+  resolved: { label: 'Resolved', tone: 'green' },
+  closed: { label: 'Closed', tone: 'slate' },
+};
+export const QUERY_PRIORITY: Record<string, { label: string; tone: Tone }> = {
+  low: { label: 'Low', tone: 'slate' },
+  normal: { label: 'Normal', tone: 'blue' },
+  high: { label: 'High', tone: 'amber' },
+  urgent: { label: 'Urgent', tone: 'red' },
+};
+export const QUERY_CATEGORIES = [
+  'Payment / salary', 'Deployment / placement', 'Transfer request', 'Leave or absence', 'Contract / documents',
+  'Workplace complaint', 'Application status', 'Personal details', 'General',
+];
+export const OPEN_QUERY_STATUSES = ['open', 'in_progress', 'waiting'];

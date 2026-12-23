@@ -73,11 +73,12 @@ export function Shell({ children }: { children: ReactNode }) {
             key={n.href}
             href={n.href}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
-              active ? 'bg-white/15 text-white' : 'text-brand-100 hover:bg-white/10 hover:text-white',
+              'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+              active ? 'bg-white/15 text-white shadow-inner' : 'text-white/70 hover:bg-white/10 hover:text-white',
             )}
           >
-            <n.icon className="h-[18px] w-[18px] shrink-0" />
+            {active && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r-full bg-sls-300" />}
+            <n.icon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-sls-200' : 'text-white/60 group-hover:text-white')} />
             {n.label}
           </Link>
         );
@@ -86,25 +87,32 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 
   const brand = (
-    <div className="flex items-center gap-3 px-4 py-4">
-      <img src="/logo.png" alt="SLS logo" className="h-9 w-auto rounded bg-white p-0.5" />
-      <div className="leading-tight">
-        <p className="text-sm font-semibold text-white">Supreme Labour</p>
-        <p className="text-xs text-brand-200">Workforce Management</p>
+    <div className="px-4 pb-3 pt-5">
+      <div className="rounded-2xl bg-white p-2.5 shadow-lg shadow-black/20">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="Supreme Labour Suppliers logo" className="mx-auto h-20 w-auto" />
       </div>
+      <p className="mt-3 text-center text-sm font-semibold tracking-wide text-white">Supreme Labour Suppliers</p>
+      <p className="text-center text-xs text-sls-200">Workforce Management</p>
     </div>
   );
+
+  const initials = (profile?.full_name || profile?.email || '?')
+    .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
     <div className="min-h-screen lg:flex">
       {/* desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 bg-brand-900 lg:block">
+      <aside className="hidden w-64 shrink-0 bg-gradient-to-b from-[#2a0838] via-[#1d1450] to-brand-950 lg:block">
         <div className="sticky top-0 flex h-screen flex-col">
           {brand}
           <div className="flex-1 overflow-y-auto">{navList}</div>
-          <div className="border-t border-white/10 p-4 text-xs text-brand-200">
-            <p className="truncate font-medium text-white">{profile.full_name || profile.email}</p>
-            <p>{isManagement ? 'Management' : 'HR Officer'}</p>
+          <div className="m-3 flex items-center gap-3 rounded-xl bg-white/10 p-3 text-xs text-white/70">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sls-400 to-brand-400 text-sm font-semibold text-white">{initials}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-white">{profile.full_name || profile.email}</span>
+              <span>{isManagement ? 'Management' : 'HR Officer'}</span>
+            </span>
           </div>
         </div>
       </aside>
@@ -113,7 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-slate-900/50" />
-          <aside className="relative h-full w-72 max-w-[85%] bg-brand-900" onClick={(e) => e.stopPropagation()}>
+          <aside className="relative h-full w-72 max-w-[85%] bg-gradient-to-b from-[#2a0838] via-[#1d1450] to-brand-950" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between pr-3">
               {brand}
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded p-1 text-white">
@@ -126,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200/70 bg-white/85 backdrop-blur px-3 py-2.5 sm:px-5">
           <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden">
             <Menu className="h-5 w-5" />
           </button>

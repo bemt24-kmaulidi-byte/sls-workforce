@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import {
-  Building2, ClipboardList, Phone, Search, UserCheck, UserPlus, UserRoundCheck, Users,
+  AlarmClock, Phone, Briefcase, Building2, CalendarClock, ClipboardList, HelpCircle, MessageCircleQuestion, PhoneCall, Plane, Search, UserCheck, UserPlus, UserRoundCheck, UserX, Users, Ban,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { useQuery } from '@/lib/hooks';
@@ -65,6 +65,10 @@ export default function Dashboard() {
     if (error) throw error;
     return data as Stats;
   });
+  const qs = useQuery(async () => {
+    const { data } = await supabase.rpc('query_stats');
+    return (data ?? { open: 0, due: 0, urgent: 0 }) as { open: number; due: number; urgent: number };
+  });
   const notes = useQuery(async () => {
     const { data, error } = await supabase
       .from('notifications')
@@ -79,19 +83,26 @@ export default function Dashboard() {
   const s = stats.data;
   return (
     <div>
-      <PageHeader
-        title={`Welcome${profile?.full_name ? ', ' + profile.full_name.split(' ')[0] : ''}`}
-        subtitle="A quick view of recruitment, deployments and workplace availability."
-      />
+      <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-r from-[#2a0838] via-[#2b1763] to-brand-700 p-6 text-white shadow-lg sm:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-sls-400/25 blur-3xl" />
+        <p className="relative text-sm text-sls-200">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Blantyre' })}</p>
+        <h1 className="relative mt-1 text-2xl font-semibold text-white sm:text-3xl">
+          Welcome{profile?.full_name ? ', ' + profile.full_name.split(' ')[0] : ''}
+        </h1>
+        <p className="relative mt-1 max-w-xl text-sm text-white/75">
+          A quick view of recruitment, deployments and workplace availability.
+          {qs.data && qs.data.due > 0 && <> You have <strong className="text-white">{qs.data.due} query follow-up{qs.data.due === 1 ? '' : 's'}</strong> due.</>}
+        </p>
+      </div>
 
       <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {ACTIONS.map((a) => (
           <Link
             key={a.label}
             href={a.href}
-            className="card flex items-center gap-3 p-3 text-sm font-medium text-slate-800 transition hover:border-brand-300 hover:shadow-md"
+            className="card flex items-center gap-3 p-3 text-sm font-medium text-slate-800 transition hover:-translate-y-0.5 hover:border-sls-300 hover:shadow-lg"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sls-50 to-brand-50 text-sls-700">
               <a.icon className="h-[18px] w-[18px]" />
             </span>
             {a.label}
@@ -106,18 +117,20 @@ export default function Dashboard() {
       ) : s ? (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-            <StatCard label="Registered candidates" value={s.candidates} href="/people" />
-            <StatCard label="Interviewed candidates" value={s.interviewed} href="/people?status=interviewed" />
-            <StatCard label="Registered employees" value={s.employees} href="/people?tab=employees" tone="blue" />
-            <StatCard label="Currently deployed" value={s.deployed} href="/deployments" tone="blue" />
-            <StatCard label="Client companies" value={s.companies} href="/companies" tone="indigo" />
-            <StatCard label="Available at workplace" value={s.available} href="/availability?status=available" tone="green" />
-            <StatCard label="Temporarily unavailable" value={s.unavailable} href="/availability?status=away" tone="amber" />
-            <StatCard label="On approved leave" value={s.on_leave} href="/availability?status=on_leave" tone="indigo" />
-            <StatCard label="Under formal suspension" value={s.suspended} href="/availability/suspensions" tone="rose" />
-            <StatCard label="Assignments ending soon" value={s.ending_soon} href="/deployments?filter=ending" tone="amber" hint="Next 7 days" />
-            <StatCard label="Follow-ups due" value={s.follow_ups_due} href="/communication" tone="purple" hint="Candidate calls" />
-            <StatCard label="Overdue return dates" value={s.overdue_returns} href="/availability?status=overdue" tone="red" />
+            <StatCard icon={Users} label="Registered candidates" value={s.candidates} href="/people" />
+            <StatCard icon={ClipboardList} label="Interviewed candidates" value={s.interviewed} href="/people?status=interviewed" />
+            <StatCard icon={UserRoundCheck} label="Registered employees" value={s.employees} href="/people?tab=employees" tone="blue" />
+            <StatCard icon={Briefcase} label="Currently deployed" value={s.deployed} href="/deployments" tone="blue" />
+            <StatCard icon={Building2} label="Client companies" value={s.companies} href="/companies" tone="indigo" />
+            <StatCard icon={UserCheck} label="Available at workplace" value={s.available} href="/availability?status=available" tone="green" />
+            <StatCard icon={UserX} label="Temporarily unavailable" value={s.unavailable} href="/availability?status=away" tone="amber" />
+            <StatCard icon={Plane} label="On approved leave" value={s.on_leave} href="/availability?status=on_leave" tone="indigo" />
+            <StatCard icon={Ban} label="Under formal suspension" value={s.suspended} href="/availability/suspensions" tone="rose" />
+            <StatCard icon={CalendarClock} label="Assignments ending soon" value={s.ending_soon} href="/deployments?filter=ending" tone="amber" hint="Next 7 days" />
+            <StatCard icon={PhoneCall} label="Follow-ups due" value={s.follow_ups_due} href="/communication" tone="purple" hint="Candidate calls" />
+            <StatCard icon={AlarmClock} label="Overdue return dates" value={s.overdue_returns} href="/availability?status=overdue" tone="red" />
+            <StatCard icon={MessageCircleQuestion} label="Open queries" value={qs.data?.open ?? 0} href="/communication/queries" tone="rose" hint={qs.data?.urgent ? `${qs.data.urgent} high or urgent` : undefined} />
+            <StatCard icon={HelpCircle} label="Query follow-ups due" value={qs.data?.due ?? 0} href="/communication/queries" tone="purple" hint="Today or overdue" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">

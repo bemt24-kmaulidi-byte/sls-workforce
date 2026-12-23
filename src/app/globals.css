@@ -8,6 +8,8 @@
   }
   body {
     @apply bg-slate-50 text-slate-800 antialiased;
+    background-image: radial-gradient(1200px 400px at 100% -10%, rgba(153, 0, 153, 0.06), transparent 60%), radial-gradient(900px 400px at -10% 0%, rgba(47, 114, 191, 0.07), transparent 60%);
+    background-attachment: fixed;
     font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
   h1, h2, h3 {
@@ -25,7 +27,7 @@
       disabled:cursor-not-allowed disabled:opacity-50 min-h-[40px];
   }
   .btn-primary {
-    @apply btn bg-brand-700 text-white hover:bg-brand-800;
+    @apply btn bg-gradient-to-r from-brand-700 to-brand-600 text-white shadow-sm shadow-brand-900/20 hover:from-brand-800 hover:to-brand-700;
   }
   .btn-secondary {
     @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
@@ -40,7 +42,7 @@
     @apply px-2.5 py-1 text-xs min-h-[32px];
   }
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm
+    @apply block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm
       placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200
       disabled:bg-slate-100 disabled:text-slate-500 min-h-[40px];
   }
@@ -48,7 +50,7 @@
     @apply mb-1 block text-sm font-medium text-slate-700;
   }
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_4px_14px_-6px_rgba(16,24,40,0.08)];
   }
   .th {
     @apply whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;

@@ -12,6 +12,7 @@ import {
   Badge, Button, Card, ConfirmModal, Empty, ErrorBox, Field, Input, Loading, Modal, PageHeader, Select, Tabs, Textarea, useToast,
 } from '@/components/ui';
 import { CallOutcomeBadge, CandidateStatusBadge, InterviewBadge } from '@/components/badges';
+import { IdStatus } from '@/components/id-photo';
 import { CallModal, DL, DocumentsPanel, PhoneLink, Timeline } from '@/components/common';
 
 type Cand = {
@@ -85,7 +86,9 @@ function Detail() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <PhoneLink phone={c.phone} onCall={() => setTimeout(() => setCallOpen(true), 400)} />
         {c.alt_phone && <PhoneLink phone={c.alt_phone} />}
+        <IdStatus candidateId={c.id} />
         <span className="flex-1" />
+        <Link href={`/communication/queries?new=${c.id}`} className="btn-secondary btn-sm">Raise query</Link>
         {!converted && <Button variant="secondary" small onClick={() => setCallOpen(true)}><Phone className="h-3.5 w-3.5" /> Record call</Button>}
         <Button variant="secondary" small onClick={() => setModal('edit')}><Pencil className="h-3.5 w-3.5" /> Edit details</Button>
         {!converted && <Button variant="secondary" small onClick={() => setModal('status')}>Change status</Button>}

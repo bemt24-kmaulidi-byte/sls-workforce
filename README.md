@@ -17,7 +17,7 @@ It is mobile-first and works on Android, iPhone, tablets and desktop.
 | **Client Companies** | Company profiles, departments, workplaces, and a **workforce register per company** with statistics, department distribution, search/filter and **PDF and Excel export** |
 | **Deployments & Transfers** | Assign (temporary, scheduled, permanent), transfer (company, department, workplace, position), end assignment, current / awaiting / transfers / past views. History is never deleted |
 | **Workplace Availability** | *Not* attendance. Eight statuses, reported vs verified, expected return dates, overdue flags, restore-to-available, history. Separate **Leave & excuses** and **Suspensions** sections with approval workflow |
-| **Communication** | Tap-to-call phone numbers (opens the dialler), call-outcome recording, follow-up dates and reminders, call history, WhatsApp links, optional SMS gateway hook |
+| **Communication** | Tap-to-call phone numbers (opens the dialler), call-outcome recording, follow-up dates and reminders, call history, WhatsApp links, optional SMS gateway hook. **Queries**: log what a candidate or employee raised, assign it, record every follow-up, and keep it on the list until a written resolution is saved |
 | **Reports & Administration** | 15 reports with filters and PDF/Excel download, notification centre, approvals, user management, audit log, data-protection notes |
 
 ### Roles
@@ -50,6 +50,13 @@ Open **SQL Editor > New query**, paste the whole of `database/00_setup_all.sql`,
 Optional demo data: run `database/04_sample_data.sql` (all names are fictional and marked as sample).
 **Before real use** run `database/99_remove_sample_data.sql` to delete every sample record.
 
+Existing database from an earlier version? Run `database/05_queries.sql` once (it adds the Queries module and is safe to run on live data). Also run these three lines once if logged-in users cannot read data:
+```sql
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+```
+
 ### 3. Configure the app
 ```bash
 cp .env.local.example .env.local      # then fill in the three Supabase values
@@ -77,6 +84,8 @@ Production build: `npm run build && npm start`.
 ---
 
 ## Using it day to day
+* **National ID**: on *Add candidate*, use *Take photo* (phone camera) or *Choose file* for the front and back of the ID. Photos are shrunk before upload and kept in the private document store. A badge on each profile shows whether an ID is on file.
+* **Queries**: *Communication > Queries > Log a query* (or *Raise query* on a profile). Every query needs a next follow-up date until it is resolved; resolving needs a written outcome; the full history is kept.
 * **Interview day**: *Add candidate*. A phone number can only be registered once; if it already exists, the system offers to add a new application to the existing person.
 * **Recruited**: open the candidate, change status to **Selected**, then **Register as employee**. A permanent ID (`SLS-00001`) is generated.
 * **Deploy**: *Assign employee*, choose company, department, workplace, type and dates. The employee appears on that company's workforce register at once.
