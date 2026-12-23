@@ -1,0 +1,232 @@
+'use client';
+import Link from 'next/link';
+import { Suspense, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Plus, Trash2 } from 'lucide-react';
+import { supabase } from '@/lib/supabase/client';
+import { useAuth } from '@/lib/auth';
+import { DISTRICTS, JOB_CATEGORIES } from '@/lib/constants';
+import { errMsg, normalizePhone, todayISO } from '@/lib/utils';
+import { uploadDocument, validateFile } from '@/lib/storage';
+import { Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, useToast } from '@/components/ui';
+
+type Qual = { kind: 'academic' | 'professional' | 'experience'; title: string; institution: string; period: string };
+const KIND_LABEL = { academic: 'Academic qualification', professional: 'Professional qualification', experience: 'Previous work experience' };
+
+function NewCandidate() {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const toast = useToast();
+  const { user } = useAuth();
+  const [f, setF] = useState({
+    full_name: '', gender: '', date_of_birth: '', phone: '', alt_phone: '', email: '', district: '', town: '', address: '',
+    position: '', job_category: '', applied_on: todayISO(), hr_comments: '',
+    interview_date: '', outcome: 'pending', interviewer: '', interview_comments: '',
+  });
+  const [quals, setQuals] = useState<Qual[]>([{ kind: 'academic', title: '', institution: '', period: '' }]);
+  const [cv, setCv] = useState<File | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [dupId, setDupId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const validate = () => {
+    const e: Record<string, string> = {};
+    if (f.full_name.trim().length < 2) e.full_name = 'Enter the full name.';
+    const n = normalizePhone(f.phone);
+    if (n.length < 10) e.phone = 'Enter a valid phone number, e.g. 0999 123 456.';
+    if (f.alt_phone && normalizePhone(f.alt_phone).length < 10) e.alt_phone = 'Enter a valid phone number.';
+    if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) e.email = 'Enter a valid email address.';
+    if (f.date_of_birth && f.date_of_birth > todayISO()) e.date_of_birth = 'Date of birth cannot be in the future.';
+    if (!f.position.trim()) e.position = 'Enter the position applied for.';
+    if (f.interview_date && f.interview_date > todayISO() && f.outcome !== 'pending') e.outcome = 'A future interview can only be "Pending".';
+    if (cv) {
+      const p = validateFile(cv);
+      if (p) e.cv = p;
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setDupId(null);
+    if (!validate()) return toast.error('Please correct the highlighted fields.');
+    setBusy(true);
+    const { data, error } = await supabase.rpc('register_candidate', {
+      p_candidate: {
+        full_name: f.full_name, gender: f.gender, date_of_birth: f.date_of_birth, phone: f.phone, alt_phone: f.alt_phone,
+        email: f.email, district: f.district, town: f.town, address: f.address,
+      },
+      p_application: { position: f.position, job_category: f.job_category, applied_on: f.applied_on, hr_comments: f.hr_comments },
+      p_interview: f.interview_date
+        ? { interview_date: f.interview_date, outcome: f.outcome, interviewer: f.interviewer, comments: f.interview_comments }
+        : null,
+      p_quals: quals.filter((q) => q.title.trim()),
+    });
+    if (error) {
+      setBusy(false);
+      const m = error.message.match(/DUPLICATE:([0-9a-f-]{36})/);
+      if (m) {
+        setDupId(m[1]);
+        return;
+      }
+      return toast.error(errMsg(error));
+    }
+    const id = data as string;
+    if (cv && user) {
+      try {
+        await uploadDocument(cv, 'CV', { candidate_id: id }, user.id);
+      } catch (e) {
+        toast.error('Candidate saved, but the CV could not be uploaded: ' + errMsg(e));
+        router.replace(`/people/candidates/${id}`);
+        return;
+      }
+    }
+    toast.success('Candidate registered');
+    router.replace(`/people/candidates/${id}`);
+  };
+
+  const updQual = (i: number, k: keyof Qual, v: string) => setQuals((l) => l.map((q, j) => (j === i ? { ...q, [k]: v } : q)));
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <PageHeader title="Add candidate" subtitle="Register a person who applied or attended an interview. A phone number can only be registered once." />
+
+      {dupId && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+          <p className="font-medium">This phone number is already registered.</p>
+          <p className="mt-1">
+            To avoid duplicate records, open the existing profile and add a new application there.{' '}
+            <Link href={`/people/candidates/${dupId}?addApplication=1&position=${encodeURIComponent(f.position)}`} className="font-semibold underline">
+              Open existing profile
+            </Link>
+          </p>
+        </div>
+      )}
+
+      <Card title="Personal information">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Full name" required error={errors.full_name} className="sm:col-span-2">
+            <Input value={f.full_name} onChange={set('full_name')} autoFocus />
+          </Field>
+          <Field label="Phone number" required error={errors.phone}>
+            <Input type="tel" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="0999 123 456" />
+          </Field>
+          <Field label="Alternative phone" error={errors.alt_phone}>
+            <Input type="tel" inputMode="tel" value={f.alt_phone} onChange={set('alt_phone')} />
+          </Field>
+          <Field label="Email address" error={errors.email}>
+            <Input type="email" value={f.email} onChange={set('email')} />
+          </Field>
+          <Field label="Gender" hint="Record only where relevant and lawfully required.">
+            <Select value={f.gender} onChange={set('gender')}>
+              <option value="">Not recorded</option>
+              <option>Male</option>
+              <option>Female</option>
+              <option>Other</option>
+            </Select>
+          </Field>
+          <Field label="Date of birth" error={errors.date_of_birth} hint="Only where necessary.">
+            <Input type="date" max={todayISO()} value={f.date_of_birth} onChange={set('date_of_birth')} />
+          </Field>
+          <Field label="District">
+            <Select value={f.district} onChange={set('district')}>
+              <option value="">Select district</option>
+              {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          </Field>
+          <Field label="Town / area of residence">
+            <Input value={f.town} onChange={set('town')} placeholder="e.g. Ndirande" />
+          </Field>
+          <Field label="Residential address">
+            <Input value={f.address} onChange={set('address')} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Application">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Position applied for" required error={errors.position}>
+            <Input value={f.position} onChange={set('position')} defaultValue={sp.get('position') ?? undefined} />
+          </Field>
+          <Field label="Department / job category">
+            <Select value={f.job_category} onChange={set('job_category')}>
+              <option value="">Select category</option>
+              {JOB_CATEGORIES.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          </Field>
+          <Field label="Date of application">
+            <Input type="date" max={todayISO()} value={f.applied_on} onChange={set('applied_on')} />
+          </Field>
+          <Field label="CV (optional)" error={errors.cv} hint="PDF, image or Word file, up to 10 MB.">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} className="input" />
+          </Field>
+          <Field label="HR comments" className="sm:col-span-2">
+            <Textarea value={f.hr_comments} onChange={set('hr_comments')} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Interview (optional)">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Interview date">
+            <Input type="date" value={f.interview_date} onChange={set('interview_date')} />
+          </Field>
+          <Field label="Outcome" error={errors.outcome}>
+            <Select value={f.outcome} onChange={set('outcome')} disabled={!f.interview_date}>
+              <option value="pending">Pending</option>
+              <option value="successful">Successful</option>
+              <option value="unsuccessful">Unsuccessful</option>
+              <option value="absent">Did not attend</option>
+            </Select>
+          </Field>
+          <Field label="Interviewer / panel">
+            <Input value={f.interviewer} onChange={set('interviewer')} disabled={!f.interview_date} />
+          </Field>
+          <Field label="Interview comments">
+            <Input value={f.interview_comments} onChange={set('interview_comments')} disabled={!f.interview_date} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card
+        title="Qualifications and experience"
+        actions={
+          <Button type="button" variant="secondary" small onClick={() => setQuals((l) => [...l, { kind: 'academic', title: '', institution: '', period: '' }])}>
+            <Plus className="h-3.5 w-3.5" /> Add row
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          {quals.map((q, i) => (
+            <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[170px_1fr_1fr_120px_auto]">
+              <Select value={q.kind} onChange={(e) => updQual(i, 'kind', e.target.value)} aria-label="Type">
+                {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+              <Input value={q.title} onChange={(e) => updQual(i, 'title', e.target.value)} placeholder={q.kind === 'experience' ? 'Job title' : 'Qualification'} aria-label="Title" />
+              <Input value={q.institution} onChange={(e) => updQual(i, 'institution', e.target.value)} placeholder={q.kind === 'experience' ? 'Employer' : 'School / institution'} aria-label="Institution" />
+              <Input value={q.period} onChange={(e) => updQual(i, 'period', e.target.value)} placeholder="Period" aria-label="Period" />
+              <button type="button" aria-label="Remove row" onClick={() => setQuals((l) => l.filter((_, j) => j !== i))} className="justify-self-end rounded p-2 text-slate-400 hover:text-red-600">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="flex justify-end gap-2 pb-6">
+        <Button type="button" variant="secondary" onClick={() => router.back()}>Cancel</Button>
+        <Button type="submit" loading={busy}>Save candidate</Button>
+      </div>
+    </form>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <NewCandidate />
+    </Suspense>
+  );
+}
