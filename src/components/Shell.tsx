@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRightLeft, BarChart3, Bell, Building2, LayoutDashboard, LogOut, Menu, Phone, Search, UserCheck, Users, X,
 } from 'lucide-react';
+import { InstallButton } from './pwa';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -149,6 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
             />
           </form>
           <div className="ml-auto flex items-center gap-1">
+            <InstallButton className="mr-1" />
             <Link href="/reports/notifications" aria-label="Notifications" className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100">
               <Bell className="h-5 w-5" />
               {unread > 0 && (
@@ -163,7 +165,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-5 sm:py-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-28 pt-5 sm:px-5 sm:pb-8 sm:pt-6">{children}</main>
       </div>
     </div>
   );

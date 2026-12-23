@@ -63,7 +63,7 @@ function PeopleSearch() {
     if (q !== null) setText(q);
   }, [sp]);
 
-  const dText = useDebounced(text, 300);
+  const dText = useDebounced(text, 120);
   const dPos = useDebounced(position, 300);
   const dQual = useDebounced(qual, 300);
   const dExp = useDebounced(exp, 300);
@@ -88,11 +88,7 @@ function PeopleSearch() {
           )
           .order('created_at', { ascending: false })
           .range(from, from + PAGE - 1);
-        q = applyWords(
-          q, dText,
-          ['full_name', 'phone', 'alt_phone', 'district', 'town', 'address', 'application_nos', 'positions', 'latest_category', 'qualifications_text', 'experience_text', 'employee_no'],
-          'phone_key',
-        );
+        q = applyWords(q, dText, ['search_text'], 'search_text');
         if (status) q = q.eq('status', status);
         if (district) q = q.ilike('district', district);
         if (dPos.trim()) q = q.or(`positions.ilike.%${cleanSearch(dPos)}%,latest_category.ilike.%${cleanSearch(dPos)}%`);
@@ -110,11 +106,7 @@ function PeopleSearch() {
         )
         .order('full_name')
         .range(from, from + PAGE - 1);
-      q = applyWords(
-        q, dText,
-        ['full_name', 'employee_no', 'phone', 'district', 'town', 'address', 'company_name', 'department_name', 'job_position', 'workplace_name', 'qualifications_text', 'experience_text'],
-        'phone',
-      );
+      q = applyWords(q, dText, ['search_text'], 'search_text');
       if (district) q = q.ilike('district', district);
       if (company) q = q.eq('company_id', company);
       if (dDept.trim()) q = q.ilike('department_name', `%${cleanSearch(dDept)}%`);
@@ -143,7 +135,7 @@ function PeopleSearch() {
     <div>
       <PageHeader
         title="People"
-        subtitle="Every person who has attended an interview has one permanent profile. Search by name, phone, application or employee number, location, job or qualification."
+        subtitle="Every person who has attended an interview has one permanent profile. Search by name, phone, application or employee number, village, headman, T/A, location, job or qualification."
         actions={
           <>
             <LinkButton href="/people/candidates/new"><UserPlus className="h-4 w-4" /> Add candidate</LinkButton>

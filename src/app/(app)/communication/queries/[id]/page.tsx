@@ -129,7 +129,7 @@ export default function QueryDetail() {
                 </Field>
               )}
               <Field label={isOpen ? 'What happened?' : 'Why is it being reopened?'}>
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was said or done, and what is still needed" />
+                <Textarea phrases="query" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was said or done, and what is still needed" />
               </Field>
               <Field label={isOpen ? 'Status' : 'New status'}>
                 <Select value={status} onChange={(e) => setStatus(e.target.value)}>

@@ -112,7 +112,7 @@ function NewQueryModal({ open, onClose, presetPerson, onCreated }: {
             <Input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} placeholder="e.g. October salary not received" />
           </Field>
           <Field label="Details" className="sm:col-span-2">
-            <Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What the person said, dates, amounts, who they spoke to" />
+            <Textarea phrases="query" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What the person said, dates, amounts, who they spoke to" />
           </Field>
           <Field label="First follow-up date" required hint="The query stays on your list until it is resolved.">
             <Input type="date" min={todayISO()} value={f.follow} onChange={(e) => setF({ ...f, follow: e.target.value })} />

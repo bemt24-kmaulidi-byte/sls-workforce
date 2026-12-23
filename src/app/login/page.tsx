@@ -3,6 +3,7 @@ import { COMPANY } from '@/lib/company';
 import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, isConfigured } from '@/lib/supabase/client';
+import { InstallButton } from '@/components/pwa';
 import { AlertCircle, ArrowRight, BarChart3, Building2, Eye, EyeOff, Loader2, Lock, Mail, MapPin, Phone, ShieldCheck, Users } from 'lucide-react';
 
 const FEATURES = [
@@ -142,6 +143,7 @@ export default function LoginPage() {
               <LoginForm />
             </Suspense>
           </div>
+          <div className="mt-5 flex justify-center"><InstallButton /></div>
           <p className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-500">
             <ShieldCheck className="h-4 w-4 text-sls-600" /> Authorised SLS staff only. Activity is recorded.
           </p>

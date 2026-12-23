@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { Lock, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { useQuery } from '@/lib/hooks';
 import { useAuth } from '@/lib/auth';
@@ -19,7 +19,11 @@ type Cand = {
   id: string; full_name: string; gender: string | null; date_of_birth: string | null; phone: string; alt_phone: string | null;
   email: string | null; district: string | null; town: string | null; address: string | null; status: string;
   next_follow_up: string | null; created_at: string; is_sample: boolean;
+  home_village: string | null; village_headman: string | null; traditional_authority: string | null; home_district: string | null;
+  nok_name: string | null; nok_phone: string | null; nok_relationship: string | null;
 };
+type Sens = { criminal_record: string; criminal_details: string | null; health_complications: string; health_details: string | null; updated_at: string };
+const YES_NO: Record<string, string> = { not_asked: 'Not asked yet', none: 'No', yes: 'Yes', not_disclosed: 'Prefers not to say' };
 type App = {
   id: string; application_no: string; position: string; job_category: string | null; applied_on: string; hr_comments: string | null;
   interviews: { id: string; interview_date: string; outcome: string; interviewer: string | null; comments: string | null }[];
@@ -33,18 +37,19 @@ function Detail() {
   const toast = useToast();
   const { isManagement } = useAuth();
   const [tab, setTab] = useState('overview');
-  const [modal, setModal] = useState<null | 'status' | 'edit' | 'app' | 'convert' | 'qual' | 'delete'>(null);
+  const [modal, setModal] = useState<null | 'status' | 'edit' | 'app' | 'convert' | 'qual' | 'delete' | 'sens'>(null);
   const [interviewFor, setInterviewFor] = useState<App | null>(null);
   const [callOpen, setCallOpen] = useState(false);
 
   const q = useQuery(async () => {
-    const [c, apps, quals, calls, hist, emp] = await Promise.all([
+    const [c, apps, quals, calls, hist, emp, sens] = await Promise.all([
       supabase.from('candidates').select('*').eq('id', id).maybeSingle(),
       supabase.from('applications').select('*, interviews(*)').eq('candidate_id', id).order('applied_on', { ascending: false }),
       supabase.from('qualifications').select('*').eq('candidate_id', id).order('created_at'),
       supabase.from('call_logs').select('*, officer:officer_id(full_name)').eq('candidate_id', id).order('called_at', { ascending: false }),
       supabase.from('candidate_status_history').select('*, by:changed_by(full_name)').eq('candidate_id', id).order('changed_at', { ascending: false }),
       supabase.from('employees').select('id, employee_no').eq('candidate_id', id).maybeSingle(),
+      supabase.from('candidate_sensitive').select('*').eq('candidate_id', id).maybeSingle(),
     ]);
     for (const r of [c, apps, quals, calls, hist]) if (r.error) throw r.error;
     return {
@@ -54,6 +59,7 @@ function Detail() {
       calls: (calls.data ?? []) as { id: string; called_at: string; phone_called: string; channel: string; outcome: string; notes: string | null; next_follow_up: string | null; officer: { full_name: string } | null }[],
       hist: (hist.data ?? []) as { id: string; status: string; note: string | null; changed_at: string; by: { full_name: string } | null }[],
       emp: emp.data as { id: string; employee_no: string } | null,
+      sens: (sens.data ?? null) as Sens | null,
     };
   }, [id]);
 
@@ -126,6 +132,25 @@ function Detail() {
               ['District', c.district], ['Town / area', c.town], ['Residential address', c.address], ['Registered', fmtDate(c.created_at)],
             ]}
           />
+          <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-900">Home village address</h3>
+          <DL items={[['Village', c.home_village], ['Village headman', c.village_headman], ['Traditional Authority', c.traditional_authority], ['District', c.home_district]]} />
+          <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-900">Next of kin</h3>
+          <DL items={[['Name', c.nok_name], ['Phone', c.nok_phone ? <PhoneLink key="nok" phone={c.nok_phone} /> : null], ['Relationship', c.nok_relationship]]} />
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-amber-900"><Lock className="h-4 w-4" /> Sensitive information</h3>
+              <Button variant="secondary" small onClick={() => setModal('sens')}>Update</Button>
+            </div>
+            <DL
+              items={[
+                ['Criminal record', d.sens ? YES_NO[d.sens.criminal_record] : 'Not asked yet'],
+                ['Criminal record details', d.sens?.criminal_details],
+                ['Health complications', d.sens ? YES_NO[d.sens.health_complications] : 'Not asked yet'],
+                ['Health details', d.sens?.health_details],
+              ]}
+            />
+            <p className="mt-2 text-xs text-amber-800">Visible to SLS staff only. Not included in reports or exports. Changes are logged.</p>
+          </div>
           {isManagement && !d.emp && (
             <div className="mt-5 border-t border-slate-100 pt-4">
               <Button variant="ghost" small onClick={() => setModal('delete')} className="text-red-600">
@@ -247,6 +272,7 @@ function Detail() {
 
       <CallModal candidate={callOpen ? c : null} onClose={() => setCallOpen(false)} onSaved={q.reload} />
       <StatusModal open={modal === 'status'} cand={c} onClose={() => setModal(null)} onSaved={q.reload} />
+      <SensModal open={modal === 'sens'} candidateId={c.id} sens={d.sens} onClose={() => setModal(null)} onSaved={q.reload} />
       <EditModal open={modal === 'edit'} cand={c} onClose={() => setModal(null)} onSaved={q.reload} />
       <AppModal open={modal === 'app'} candidateId={c.id} initialPosition={sp.get('position') ?? ''} onClose={() => setModal(null)} onSaved={() => { setTab('applications'); q.reload(); }} />
       <InterviewModal app={interviewFor} onClose={() => setInterviewFor(null)} onSaved={q.reload} />
@@ -320,6 +346,9 @@ function EditModal({ open, cand, onClose, onSaved }: { open: boolean; cand: Cand
       full_name: f.full_name.trim(), phone: f.phone.trim(), alt_phone: f.alt_phone?.trim() || null, email: f.email?.trim() || null,
       gender: f.gender || null, date_of_birth: f.date_of_birth || null, district: f.district || null, town: f.town?.trim() || null,
       address: f.address?.trim() || null,
+      home_village: f.home_village?.trim() || null, village_headman: f.village_headman?.trim() || null,
+      traditional_authority: f.traditional_authority?.trim() || null, home_district: f.home_district || null,
+      nok_name: f.nok_name?.trim() || null, nok_phone: f.nok_phone?.trim() || null, nok_relationship: f.nok_relationship?.trim() || null,
     }).eq('id', cand.id);
     setBusy(false);
     if (error) return setErr(error.code === '23505' ? 'That phone number belongs to another candidate.' : errMsg(error));
@@ -347,6 +376,19 @@ function EditModal({ open, cand, onClose, onSaved }: { open: boolean; cand: Cand
           </Field>
           <Field label="Town / area"><Input value={f.town ?? ''} onChange={set('town')} /></Field>
           <Field label="Residential address"><Input value={f.address ?? ''} onChange={set('address')} /></Field>
+          <p className="text-sm font-semibold text-slate-900 sm:col-span-2">Home village address</p>
+          <Field label="Village"><Input value={f.home_village ?? ''} onChange={set('home_village')} /></Field>
+          <Field label="Village headman"><Input value={f.village_headman ?? ''} onChange={set('village_headman')} /></Field>
+          <Field label="Traditional Authority (T/A)"><Input value={f.traditional_authority ?? ''} onChange={set('traditional_authority')} /></Field>
+          <Field label="Home district">
+            <Select value={f.home_district ?? ''} onChange={set('home_district')}>
+              <option value="">Select district</option>{DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          </Field>
+          <p className="text-sm font-semibold text-slate-900 sm:col-span-2">Next of kin</p>
+          <Field label="Name"><Input value={f.nok_name ?? ''} onChange={set('nok_name')} /></Field>
+          <Field label="Phone"><Input type="tel" value={f.nok_phone ?? ''} onChange={set('nok_phone')} /></Field>
+          <Field label="Relationship"><Input value={f.nok_relationship ?? ''} onChange={set('nok_relationship')} /></Field>
         </div>
         {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
         <div className="flex justify-end gap-2">
@@ -528,5 +570,53 @@ export default function Page() {
     <Suspense fallback={<Loading />}>
       <Detail />
     </Suspense>
+  );
+}
+
+function SensModal({ open, candidateId, sens, onClose, onSaved }: { open: boolean; candidateId: string; sens: Sens | null; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ cr: 'not_asked', crd: '', hc: 'not_asked', hcd: '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setF({ cr: sens?.criminal_record ?? 'not_asked', crd: sens?.criminal_details ?? '', hc: sens?.health_complications ?? 'not_asked', hcd: sens?.health_details ?? '' });
+      setErr(null);
+    }
+  }, [open, sens]);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await supabase.rpc('save_candidate_sensitive', {
+      p_candidate: candidateId, p_criminal: f.cr, p_criminal_details: f.crd, p_health: f.hc, p_health_details: f.hcd,
+    });
+    setBusy(false);
+    if (error) return setErr(errMsg(error));
+    toast.success('Saved');
+    onSaved(); onClose();
+  };
+  return (
+    <Modal open={open} title="Criminal record and health" onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Sensitive information. Record only what the person tells you. Changes are logged.</p>
+        <Field label="Criminal record">
+          <Select value={f.cr} onChange={(e) => setF({ ...f, cr: e.target.value })}>
+            {Object.entries(YES_NO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        {f.cr === 'yes' && <Field label="Details"><Textarea phrases="detail" value={f.crd} onChange={(e) => setF({ ...f, crd: e.target.value })} /></Field>}
+        <Field label="Health complications">
+          <Select value={f.hc} onChange={(e) => setF({ ...f, hc: e.target.value })}>
+            {Object.entries(YES_NO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        {f.hc === 'yes' && <Field label="Details"><Textarea phrases="detail" value={f.hcd} onChange={(e) => setF({ ...f, hcd: e.target.value })} /></Field>}
+        {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy}>Save</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

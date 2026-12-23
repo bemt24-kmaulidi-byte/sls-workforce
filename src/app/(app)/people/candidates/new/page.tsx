@@ -5,14 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth';
-import { DISTRICTS, JOB_CATEGORIES } from '@/lib/constants';
+import { DISTRICTS, JOB_CATEGORIES, POSITIONS } from '@/lib/constants';
 import { errMsg, normalizePhone, todayISO } from '@/lib/utils';
 import { uploadDocument, validateFile } from '@/lib/storage';
 import { IdPhotoPicker } from '@/components/id-photo';
 import { Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, useToast } from '@/components/ui';
 
 type Qual = { kind: 'academic' | 'professional' | 'experience'; title: string; institution: string; period: string };
-const KIND_LABEL = { academic: 'Academic qualification', professional: 'Professional qualification', experience: 'Previous work experience' };
+const QUAL_LABEL = { academic: 'Academic qualification', professional: 'Professional qualification' };
+const YES_NO = { not_asked: 'Not asked yet', none: 'No', yes: 'Yes', not_disclosed: 'Prefers not to say' };
 
 function NewCandidate() {
   const router = useRouter();
@@ -23,8 +24,14 @@ function NewCandidate() {
     full_name: '', gender: '', date_of_birth: '', phone: '', alt_phone: '', email: '', district: '', town: '', address: '',
     position: '', job_category: '', applied_on: todayISO(), hr_comments: '',
     interview_date: '', outcome: 'pending', interviewer: '', interview_comments: '',
+    home_village: '', village_headman: '', traditional_authority: '', home_district: '',
+    nok_name: '', nok_phone: '', nok_relationship: '',
+    criminal_record: 'not_asked', criminal_details: '', health_complications: 'not_asked', health_details: '',
   });
-  const [quals, setQuals] = useState<Qual[]>([{ kind: 'academic', title: '', institution: '', period: '' }]);
+  const [quals, setQuals] = useState<Qual[]>([
+    { kind: 'academic', title: '', institution: '', period: '' },
+    { kind: 'experience', title: '', institution: '', period: '' },
+  ]);
   const [cv, setCv] = useState<File | null>(null);
   const [idFront, setIdFront] = useState<File | null>(null);
   const [idBack, setIdBack] = useState<File | null>(null);
@@ -41,6 +48,10 @@ function NewCandidate() {
     if (f.alt_phone && normalizePhone(f.alt_phone).length < 10) e.alt_phone = 'Enter a valid phone number.';
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) e.email = 'Enter a valid email address.';
     if (f.date_of_birth && f.date_of_birth > todayISO()) e.date_of_birth = 'Date of birth cannot be in the future.';
+    if (f.nok_phone && normalizePhone(f.nok_phone).length < 10) e.nok_phone = 'Enter a valid phone number.';
+    if (f.nok_name.trim() && !f.nok_phone.trim()) e.nok_phone = 'Add a phone number for the next of kin.';
+    if (f.criminal_record === 'yes' && !f.criminal_details.trim()) e.criminal_details = 'Give details of the criminal record.';
+    if (f.health_complications === 'yes' && !f.health_details.trim()) e.health_details = 'Give details of the health complication.';
     if (!f.position.trim()) e.position = 'Enter the position applied for.';
     if (f.interview_date && f.interview_date > todayISO() && f.outcome !== 'pending') e.outcome = 'A future interview can only be "Pending".';
     if (cv) {
@@ -60,6 +71,10 @@ function NewCandidate() {
       p_candidate: {
         full_name: f.full_name, gender: f.gender, date_of_birth: f.date_of_birth, phone: f.phone, alt_phone: f.alt_phone,
         email: f.email, district: f.district, town: f.town, address: f.address,
+        home_village: f.home_village, village_headman: f.village_headman, traditional_authority: f.traditional_authority,
+        home_district: f.home_district, nok_name: f.nok_name, nok_phone: f.nok_phone, nok_relationship: f.nok_relationship,
+        criminal_record: f.criminal_record, criminal_details: f.criminal_details,
+        health_complications: f.health_complications, health_details: f.health_details,
       },
       p_application: { position: f.position, job_category: f.job_category, applied_on: f.applied_on, hr_comments: f.hr_comments },
       p_interview: f.interview_date
@@ -160,6 +175,44 @@ function NewCandidate() {
         </div>
       </Card>
 
+      <Card title="Home village address">
+        <p className="mb-3 text-sm text-slate-600">The person&apos;s home village, used to trace and contact family.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Village">
+            <Input value={f.home_village} onChange={set('home_village')} placeholder="e.g. Kachere" />
+          </Field>
+          <Field label="Village headman">
+            <Input value={f.village_headman} onChange={set('village_headman')} placeholder="e.g. Gvh Chimwala" />
+          </Field>
+          <Field label="Traditional Authority (T/A)">
+            <Input value={f.traditional_authority} onChange={set('traditional_authority')} placeholder="e.g. T/A Kapeni" />
+          </Field>
+          <Field label="District">
+            <Select value={f.home_district} onChange={set('home_district')}>
+              <option value="">Select district</option>
+              {DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Next of kin">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Full name">
+            <Input value={f.nok_name} onChange={set('nok_name')} />
+          </Field>
+          <Field label="Phone number" error={errors.nok_phone}>
+            <Input type="tel" inputMode="tel" value={f.nok_phone} onChange={set('nok_phone')} placeholder="0888 123 456" />
+          </Field>
+          <Field label="Relationship">
+            <Input value={f.nok_relationship} onChange={set('nok_relationship')} list="relationships" placeholder="e.g. Mother" />
+          </Field>
+          <datalist id="relationships">
+            {['Mother', 'Father', 'Wife', 'Husband', 'Brother', 'Sister', 'Son', 'Daughter', 'Uncle', 'Aunt', 'Guardian', 'Friend'].map((r) => <option key={r} value={r} />)}
+          </datalist>
+        </div>
+      </Card>
+
       <Card title="National ID">
         <p className="mb-3 text-sm text-slate-600">
           Take a photo of the national ID, front and back, with the phone camera. The photos are kept in the private document store and only SLS staff can open them.
@@ -173,8 +226,9 @@ function NewCandidate() {
       <Card title="Application">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Position applied for" required error={errors.position}>
-            <Input value={f.position} onChange={set('position')} defaultValue={sp.get('position') ?? undefined} />
+            <Input value={f.position} onChange={set('position')} list="positions" autoComplete="off" />
           </Field>
+          <datalist id="positions">{POSITIONS.map((p) => <option key={p} value={p} />)}</datalist>
           <Field label="Department / job category">
             <Select value={f.job_category} onChange={set('job_category')}>
               <option value="">Select category</option>
@@ -188,7 +242,7 @@ function NewCandidate() {
             <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} className="input" />
           </Field>
           <Field label="HR comments" className="sm:col-span-2">
-            <Textarea value={f.hr_comments} onChange={set('hr_comments')} />
+            <Textarea phrases="hr" value={f.hr_comments} onChange={set('hr_comments')} />
           </Field>
         </div>
       </Card>
@@ -216,7 +270,7 @@ function NewCandidate() {
       </Card>
 
       <Card
-        title="Qualifications and experience"
+        title="Qualifications"
         actions={
           <Button type="button" variant="secondary" small onClick={() => setQuals((l) => [...l, { kind: 'academic', title: '', institution: '', period: '' }])}>
             <Plus className="h-3.5 w-3.5" /> Add row
@@ -224,19 +278,74 @@ function NewCandidate() {
         }
       >
         <div className="space-y-3">
-          {quals.map((q, i) => (
+          {quals.map((q, i) => q.kind === 'experience' ? null : (
             <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[170px_1fr_1fr_120px_auto]">
               <Select value={q.kind} onChange={(e) => updQual(i, 'kind', e.target.value)} aria-label="Type">
-                {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {Object.entries(QUAL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
-              <Input value={q.title} onChange={(e) => updQual(i, 'title', e.target.value)} placeholder={q.kind === 'experience' ? 'Job title' : 'Qualification'} aria-label="Title" />
-              <Input value={q.institution} onChange={(e) => updQual(i, 'institution', e.target.value)} placeholder={q.kind === 'experience' ? 'Employer' : 'School / institution'} aria-label="Institution" />
-              <Input value={q.period} onChange={(e) => updQual(i, 'period', e.target.value)} placeholder="Period" aria-label="Period" />
+              <Input value={q.title} onChange={(e) => updQual(i, 'title', e.target.value)} placeholder="Qualification, e.g. MSCE" aria-label="Title" />
+              <Input value={q.institution} onChange={(e) => updQual(i, 'institution', e.target.value)} placeholder="School / institution" aria-label="Institution" />
+              <Input value={q.period} onChange={(e) => updQual(i, 'period', e.target.value)} placeholder="Year" aria-label="Period" />
               <button type="button" aria-label="Remove row" onClick={() => setQuals((l) => l.filter((_, j) => j !== i))} className="justify-self-end rounded p-2 text-slate-400 hover:text-red-600">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card
+        title="Work experience"
+        actions={
+          <Button type="button" variant="secondary" small onClick={() => setQuals((l) => [...l, { kind: 'experience', title: '', institution: '', period: '' }])}>
+            <Plus className="h-3.5 w-3.5" /> Add job
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          {quals.every((q) => q.kind !== 'experience') && <p className="text-sm text-slate-500">No previous jobs added. Use &quot;Add job&quot; to record past employment.</p>}
+          {quals.map((q, i) => q.kind !== 'experience' ? null : (
+            <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_160px_auto]">
+              <Input value={q.title} onChange={(e) => updQual(i, 'title', e.target.value)} placeholder="Job title / work done" aria-label="Job title" list="positions" />
+              <Input value={q.institution} onChange={(e) => updQual(i, 'institution', e.target.value)} placeholder="Employer" aria-label="Employer" />
+              <Input value={q.period} onChange={(e) => updQual(i, 'period', e.target.value)} placeholder="Period, e.g. 2019-2022" aria-label="Period" />
+              <button type="button" aria-label="Remove job" onClick={() => setQuals((l) => l.filter((_, j) => j !== i))} className="justify-self-end rounded p-2 text-slate-400 hover:text-red-600">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Criminal record and health">
+        <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+          Sensitive information. Ask politely, record only what the person tells you, and keep it confidential. It is shown only to SLS staff, is never included in reports or exports, and every change is logged.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Field label="Has the person ever been convicted of a crime?">
+              <Select value={f.criminal_record} onChange={set('criminal_record')}>
+                {Object.entries(YES_NO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            </Field>
+            {f.criminal_record === 'yes' && (
+              <Field label="Details" error={errors.criminal_details}>
+                <Textarea phrases="detail" value={f.criminal_details} onChange={set('criminal_details')} placeholder="What for, when, and the outcome" />
+              </Field>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Field label="Any health complications?">
+              <Select value={f.health_complications} onChange={set('health_complications')}>
+                {Object.entries(YES_NO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            </Field>
+            {f.health_complications === 'yes' && (
+              <Field label="Details" error={errors.health_details}>
+                <Textarea phrases="detail" value={f.health_details} onChange={set('health_details')} placeholder="Condition and anything that limits the work" />
+              </Field>
+            )}
+          </div>
         </div>
       </Card>
 

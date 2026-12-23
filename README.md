@@ -50,7 +50,7 @@ Open **SQL Editor > New query**, paste the whole of `database/00_setup_all.sql`,
 Optional demo data: run `database/04_sample_data.sql` (all names are fictional and marked as sample).
 **Before real use** run `database/99_remove_sample_data.sql` to delete every sample record.
 
-Existing database from an earlier version? Run `database/05_queries.sql` once (it adds the Queries module and is safe to run on live data). Also run these three lines once if logged-in users cannot read data:
+Existing database from an earlier version? Run `database/05_queries.sql` once (Queries module), then `database/06_improvements.sql` once (home village, next of kin, criminal record and health, fast search). Both are safe on live data and must be run in that order. Also run these three lines once if logged-in users cannot read data:
 ```sql
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
@@ -85,6 +85,9 @@ Production build: `npm run build && npm start`.
 
 ## Using it day to day
 * **National ID**: on *Add candidate*, use *Take photo* (phone camera) or *Choose file* for the front and back of the ID. Photos are shrunk before upload and kept in the private document store. A badge on each profile shows whether an ID is on file.
+* **Home village, next of kin, criminal record and health** are recorded when adding a candidate and can be edited on the profile. Criminal record and health answers are kept in their own table, shown only to staff, never included in reports or exports, and every change is logged.
+* **Quick phrases**: tap-to-insert phrases appear under note boxes. *My phrase* saves your own wording on that device.
+* **Install the app**: on a phone or computer, use the *Install app* button (Chrome, Edge, Android). On iPhone use Share > Add to Home Screen. Needs the https address.
 * **Queries**: *Communication > Queries > Log a query* (or *Raise query* on a profile). Every query needs a next follow-up date until it is resolved; resolving needs a written outcome; the full history is kept.
 * **Interview day**: *Add candidate*. A phone number can only be registered once; if it already exists, the system offers to add a new application to the existing person.
 * **Recruited**: open the candidate, change status to **Selected**, then **Register as employee**. A permanent ID (`SLS-00001`) is generated.

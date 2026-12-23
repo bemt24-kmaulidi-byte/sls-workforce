@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
+import { QuickPhrases } from './quick-phrases';
 import { usePathname } from 'next/navigation';
 import {
-  createContext, useCallback, useContext, useEffect, useState, type ComponentType,
+  cloneElement, createContext, isValidElement, useCallback, useId, useContext, useEffect, useState, type ChangeEvent, type ComponentType,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
@@ -42,13 +43,17 @@ export function LinkButton({
 export function Field({
   label, error, hint, required, children, className,
 }: { label: string; error?: string | null; hint?: string; required?: boolean; children: ReactNode; className?: string }) {
+  const id = useId();
+  const child = isValidElement(children) && typeof children.type !== 'string' || (isValidElement(children) && ['input', 'select', 'textarea'].includes(children.type as string))
+    ? cloneElement(children as React.ReactElement<{ id?: string }>, { id: (children as React.ReactElement<{ id?: string }>).props.id ?? id })
+    : children;
   return (
     <div className={className}>
-      <label className="label">
+      <label className="label" htmlFor={id}>
         {label}
         {required && <span className="text-red-600"> *</span>}
       </label>
-      {children}
+      {child}
       {hint && !error && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
@@ -61,8 +66,21 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={cn('input', props.className)} />;
 }
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea rows={3} {...props} className={cn('input', props.className)} />;
+export function Textarea({ phrases = 'general', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { phrases?: string | false }) {
+  const value = typeof props.value === 'string' ? props.value : '';
+  const canInsert = phrases !== false && typeof props.value === 'string' && !!props.onChange && !props.readOnly && !props.disabled;
+  return (
+    <div>
+      <textarea rows={3} {...props} className={cn('input', props.className)} />
+      {canInsert && (
+        <QuickPhrases
+          context={phrases as string}
+          value={value}
+          onInsert={(t) => props.onChange?.({ target: { value: t }, currentTarget: { value: t } } as unknown as ChangeEvent<HTMLTextAreaElement>)}
+        />
+      )}
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ cards, badges */

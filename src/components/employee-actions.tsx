@@ -262,7 +262,7 @@ export function SuspensionModal({ open, employee, onClose, onSaved }: BaseProps)
               ? 'The suspension takes effect immediately and the employee cannot be deployed or transferred until it is lifted.'
               : 'A suspension only takes effect once management approves it.'}
           </p>
-          <Field label="Reason / administrative classification" required><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Reason / administrative classification" required><Textarea phrases="leave" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Start date" required><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
             <Field label="Expected end date"><Input type="date" min={start} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>

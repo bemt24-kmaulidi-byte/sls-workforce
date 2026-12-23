@@ -130,3 +130,38 @@ export const QUERY_CATEGORIES = [
   'Workplace complaint', 'Application status', 'Personal details', 'General',
 ];
 export const OPEN_QUERY_STATUSES = ['open', 'in_progress', 'waiting'];
+
+/** Ready-made phrases shown under note boxes so common wording is one tap away. */
+export const QUICK_PHRASES: Record<string, string[]> = {
+  general: [
+    'Called, no answer.', 'Phone switched off.', 'Will call back later.', 'Asked to come to the office.',
+    'Documents received.', 'Documents incomplete.', 'Spoke to the person, all fine.', 'No action needed.',
+  ],
+  hr: [
+    'Presentable and well spoken.', 'Has the required experience.', 'Needs more experience.', 'Documents verified.',
+    'Documents still outstanding.', 'Recommended for deployment.', 'Not suitable for this position.', 'Available to start immediately.',
+  ],
+  interview: [
+    'Interview went well.', 'Good communication skills.', 'Has relevant experience.', 'Needs training.',
+    'Recommended for hire.', 'Not suitable.', 'Reference check pending.', 'Did not attend, to be rescheduled.',
+  ],
+  call: [
+    'Spoke to the person.', 'No answer, will try again.', 'Phone off.', 'Number not working.',
+    'Asked to call back.', 'Confirmed availability.', 'Will come to the office.', 'Message left with a relative.',
+  ],
+  query: [
+    'Called and explained the situation.', 'Waiting for payroll to confirm.', 'Escalated to management.',
+    'Person informed of the outcome.', 'Waiting for the client company to reply.', 'Documents requested from the person.',
+    'Issue resolved and person satisfied.', 'Person could not be reached.',
+  ],
+  leave: [
+    'Supporting letter received.', 'Medical note received.', 'Approved as requested.', 'Not approved, insufficient notice.',
+    'Return date confirmed with the person.', 'Supervisor informed.',
+  ],
+  detail: ['None.', 'Details given verbally, document to follow.', 'Person declined to say.', 'Confirmed by documents.'],
+};
+export const POSITIONS = [
+  'General worker', 'Loader / offloader', 'Packer', 'Machine operator', 'Cleaner', 'Security guard', 'Driver', 'Cook / kitchen assistant',
+  'Gardener', 'Housekeeper', 'Waiter / waitress', 'Casual labourer', 'Warehouse assistant', 'Cashier', 'Receptionist', 'Mason', 'Carpenter',
+  'Electrician', 'Plumber', 'Welder', 'Mechanic', 'Supervisor', 'Clerk',
+];

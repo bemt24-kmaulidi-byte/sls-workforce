@@ -129,7 +129,7 @@ export function CallModal({
           </Select>
         </Field>
         <Field label="Follow-up notes">
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+          <Textarea phrases="call" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
         </Field>
         <Field label="Next follow-up date" hint="Leave empty if no further call is needed.">
           <Input type="date" min={todayISO()} value={follow} onChange={(e) => setFollow(e.target.value)} />
