@@ -4,6 +4,16 @@ const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      keyframes: {
+        pop: { '0%': { opacity: '0', transform: 'scale(.96) translateY(6px)' }, '100%': { opacity: '1', transform: 'none' } },
+        fadeUp: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'none' } },
+        shimmer: { '0%': { backgroundPosition: '-400px 0' }, '100%': { backgroundPosition: '400px 0' } },
+      },
+      animation: {
+        pop: 'pop .2s ease-out both',
+        'fade-up': 'fadeUp .35s ease-out both',
+        shimmer: 'shimmer 1.4s linear infinite',
+      },
       colors: {
         brand: {
           50: '#eef5fc',

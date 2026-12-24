@@ -50,7 +50,7 @@ Open **SQL Editor > New query**, paste the whole of `database/00_setup_all.sql`,
 Optional demo data: run `database/04_sample_data.sql` (all names are fictional and marked as sample).
 **Before real use** run `database/99_remove_sample_data.sql` to delete every sample record.
 
-Existing database from an earlier version? Run `database/05_queries.sql` once (Queries module), then `database/06_improvements.sql` once (home village, next of kin, criminal record and health, fast search). Both are safe on live data and must be run in that order. Also run these three lines once if logged-in users cannot read data:
+Existing database from an earlier version? Run `database/05_queries.sql` once (Queries module), then `database/06_improvements.sql` once (home village, next of kin, criminal record and health, fast search), then `database/07_national_id_backup.sql` once (national ID number, exports, backups). All are safe on live data and must be run in that order (05, 06, 07). Also run these three lines once if logged-in users cannot read data:
 ```sql
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
@@ -98,7 +98,7 @@ Production build: `npm run build && npm start`.
 * **Suspension**: *Suspensions*. HR requests, management approves. Only management lifts it.
 * **Calling**: tap a phone number (opens the dialler), then **Record call** and pick the outcome. The system cannot tell by itself whether a call was answered, so it never marks one as answered automatically.
 
-Automatic sign-out happens after 20 minutes without activity (`IDLE_TIMEOUT_MINUTES` in `src/lib/constants.ts`).
+Automatic sign-out happens after 15 minutes without activity (with a 60-second warning) (`IDLE_TIMEOUT_MINUTES` in `src/lib/constants.ts`).
 
 ---
 

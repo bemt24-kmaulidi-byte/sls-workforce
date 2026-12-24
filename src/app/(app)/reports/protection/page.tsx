@@ -13,7 +13,7 @@ export default function Protection() {
             <li>CVs and documents sit in a private storage area and open only through short-lived links.</li>
             <li>Medical-related absence records are visible only to management and the officer who recorded them.</li>
             <li>Every create, change and delete is written to a tamper-proof audit log (management can read it).</li>
-            <li>Users are signed out automatically after 20 minutes without activity. All traffic is encrypted (HTTPS).</li>
+            <li>Users are signed out automatically after 15 minutes without activity. All traffic is encrypted (HTTPS).</li>
             <li>Candidate and employee history is kept: assignments, transfers, status changes and availability records are never overwritten.</li>
           </ul>
         </Card>

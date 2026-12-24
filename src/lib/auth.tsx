@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase/client';
 import { IDLE_TIMEOUT_MINUTES } from './constants';
@@ -55,29 +55,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = '/login';
   }, []);
 
-  // Automatic sign-out after a period of inactivity
+  // Automatic sign-out after a period of inactivity, with a 60-second warning
+  const [warn, setWarn] = useState<number | null>(null);
+  const lastActive = useRef(Date.now());
   useEffect(() => {
     if (!user) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const reset = () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
+    const limit = IDLE_TIMEOUT_MINUTES * 60 * 1000;
+    const bump = () => { lastActive.current = Date.now(); };
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    lastActive.current = Date.now();
+    const tick = setInterval(async () => {
+      const idle = Date.now() - lastActive.current;
+      if (idle >= limit) {
+        clearInterval(tick);
         await supabase.auth.signOut();
         window.location.href = '/login?reason=idle';
-      }, IDLE_TIMEOUT_MINUTES * 60 * 1000);
-    };
-    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
-    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
-    reset();
+      } else if (idle >= limit - 60000) {
+        setWarn(Math.ceil((limit - idle) / 1000));
+      } else {
+        setWarn(null);
+      }
+    }, 1000);
     return () => {
-      clearTimeout(timer);
-      events.forEach((e) => window.removeEventListener(e, reset));
+      clearInterval(tick);
+      events.forEach((e) => window.removeEventListener(e, bump));
     };
   }, [user]);
 
   return (
     <Ctx.Provider value={{ user, profile, loading, isManagement: profile?.role === 'management', signOut }}>
       {children}
+      {warn !== null && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" role="alertdialog" aria-live="assertive">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl animate-pop">
+            <p className="text-lg font-semibold text-slate-900">Still there?</p>
+            <p className="mt-2 text-sm text-slate-600">For security you will be signed out in <b className="tabular-nums">{warn}</b> seconds because of inactivity.</p>
+            <button className="btn-primary mt-5 w-full" onClick={() => { lastActive.current = Date.now(); setWarn(null); }}>Stay signed in</button>
+          </div>
+        </div>
+      )}
     </Ctx.Provider>
   );
 }

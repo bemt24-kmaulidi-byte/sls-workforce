@@ -7,7 +7,7 @@ import {
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Tone } from '@/lib/constants';
 
@@ -132,12 +132,12 @@ export function StatCard({
     indigo: 'bg-indigo-500', purple: 'bg-sls-500', teal: 'bg-teal-500', rose: 'bg-rose-500',
   };
   const inner = (
-    <div className={cn('card relative overflow-hidden p-4 transition', href && 'hover:-translate-y-0.5 hover:shadow-lg')}>
+    <div className={cn('card relative overflow-hidden p-4 transition duration-200 animate-fade-up active:scale-[.98]', href && 'hover:-translate-y-0.5 hover:shadow-lg')}>
       <span className={cn('absolute inset-x-0 top-0 h-1', bar[tone])} />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
+          <p className="mt-1.5 text-3xl font-semibold tracking-tight text-slate-900">{typeof value === 'number' ? <CountUp value={value} /> : value}</p>
           {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
         </div>
         {Icon && (
@@ -218,7 +218,8 @@ export function Tabs({
 
 export function Empty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white px-4 py-10 text-center">
+    <div className="flex animate-fade-up flex-col items-center justify-center rounded-xl border border-dashed border-sls-200 bg-gradient-to-b from-sls-50/50 to-white px-4 py-10 text-center">
+      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sls-100 text-sls-600"><Sparkles className="h-6 w-6" /></span>
       <p className="text-sm font-medium text-slate-700">{title}</p>
       {hint && <p className="mt-1 max-w-md text-sm text-slate-500">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -228,10 +229,33 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
 
 export function Loading({ label = 'Loading...' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-      <Loader2 className="h-4 w-4 animate-spin" /> {label}
+    <div className="space-y-3 py-4" role="status" aria-label={label}>
+      <div className="h-6 w-1/3 animate-pulse rounded-lg bg-slate-200/80" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-24 rounded-xl bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100 bg-[length:800px_100%] animate-shimmer" style={{ animationDelay: `${i * 120}ms` }} />
+        ))}
+      </div>
+      <div className="h-40 rounded-xl bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100 bg-[length:800px_100%] animate-shimmer" />
+      <span className="sr-only">{label}</span>
     </div>
   );
+}
+
+/** Number that counts up when it first appears. */
+export function CountUp({ value }: { value: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t0 = performance.now(); let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 600);
+      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{n}</>;
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -290,13 +314,14 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 px-2 pb-20 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 px-2 pb-20 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
         className={cn(
+          'animate-pop',
           'flex max-h-[calc(100dvh-6rem)] w-full flex-col rounded-2xl bg-white shadow-xl sm:max-h-[92vh]',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}

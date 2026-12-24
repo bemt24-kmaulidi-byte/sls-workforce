@@ -88,7 +88,7 @@ export const TRANSFER_REASONS = [
   'Other',
 ];
 
-export const DOC_TYPES = ['CV', 'National ID (front)', 'National ID (back)', 'ID / identification', 'Certificate', 'Contract', 'Medical note', 'Letter', 'Other'];
+export const DOC_TYPES = ['CV', 'National ID (front)', 'National ID (back)', 'ID / identification', 'Certificate', 'Application letter', 'Contact form', 'Contract', 'Medical note', 'Letter', 'Other'];
 
 export const JOB_CATEGORIES = [
   'Factory & Production',
@@ -110,7 +110,7 @@ export const DISTRICTS = [
   'Nkhotakota', 'Nsanje', 'Ntcheu', 'Ntchisi', 'Phalombe', 'Rumphi', 'Salima', 'Thyolo', 'Zomba',
 ];
 
-export const IDLE_TIMEOUT_MINUTES = 20;
+export const IDLE_TIMEOUT_MINUTES = 15;
 
 export const QUERY_STATUS: Record<string, { label: string; tone: Tone }> = {
   open: { label: 'Open', tone: 'red' },

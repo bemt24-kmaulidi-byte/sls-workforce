@@ -16,7 +16,7 @@ import { IdStatus } from '@/components/id-photo';
 import { CallModal, DL, DocumentsPanel, PhoneLink, Timeline } from '@/components/common';
 
 type Cand = {
-  id: string; full_name: string; gender: string | null; date_of_birth: string | null; phone: string; alt_phone: string | null;
+  id: string; full_name: string; national_id: string | null; gender: string | null; date_of_birth: string | null; phone: string; alt_phone: string | null;
   email: string | null; district: string | null; town: string | null; address: string | null; status: string;
   next_follow_up: string | null; created_at: string; is_sample: boolean;
   home_village: string | null; village_headman: string | null; traditional_authority: string | null; home_district: string | null;
@@ -127,7 +127,7 @@ function Detail() {
         <Card title="Personal information">
           <DL
             items={[
-              ['Full name', c.full_name], ['Phone', <PhoneLink key="p" phone={c.phone} />], ['Alternative phone', c.alt_phone ? <PhoneLink key="a" phone={c.alt_phone} /> : null],
+              ['Full name', c.full_name], ['National ID number', c.national_id], ['Phone', <PhoneLink key="p" phone={c.phone} />], ['Alternative phone', c.alt_phone ? <PhoneLink key="a" phone={c.alt_phone} /> : null],
               ['Email', c.email], ['Gender', c.gender], ['Date of birth', c.date_of_birth ? fmtDate(c.date_of_birth) : null],
               ['District', c.district], ['Town / area', c.town], ['Residential address', c.address], ['Registered', fmtDate(c.created_at)],
             ]}
@@ -342,6 +342,11 @@ function EditModal({ open, cand, onClose, onSaved }: { open: boolean; cand: Cand
     if (f.phone.replace(/\D/g, '').length < 9) return setErr('Enter a valid phone number.');
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return setErr('Enter a valid email address.');
     setBusy(true);
+    const idRes = await supabase.rpc('set_candidate_national_id', { p_candidate: cand.id, p_national_id: f.national_id ?? '' });
+    if (idRes.error) {
+      setBusy(false);
+      return setErr(/DUPLICATE_ID/.test(idRes.error.message) ? 'That national ID number belongs to another person.' : errMsg(idRes.error));
+    }
     const { error } = await supabase.from('candidates').update({
       full_name: f.full_name.trim(), phone: f.phone.trim(), alt_phone: f.alt_phone?.trim() || null, email: f.email?.trim() || null,
       gender: f.gender || null, date_of_birth: f.date_of_birth || null, district: f.district || null, town: f.town?.trim() || null,
@@ -360,6 +365,7 @@ function EditModal({ open, cand, onClose, onSaved }: { open: boolean; cand: Cand
       <form onSubmit={save} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Full name" required className="sm:col-span-2"><Input value={f.full_name} onChange={set('full_name')} /></Field>
+          <Field label="National ID number"><Input value={f.national_id ?? ''} onChange={set('national_id')} className="font-mono uppercase" /></Field>
           <Field label="Phone" required><Input type="tel" value={f.phone} onChange={set('phone')} /></Field>
           <Field label="Alternative phone"><Input type="tel" value={f.alt_phone ?? ''} onChange={set('alt_phone')} /></Field>
           <Field label="Email"><Input type="email" value={f.email ?? ''} onChange={set('email')} /></Field>

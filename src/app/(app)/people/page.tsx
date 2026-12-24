@@ -2,18 +2,39 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Search, SlidersHorizontal, UserPlus } from 'lucide-react';
+import { FileSpreadsheet, FileText, Search, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { useDebounced, useQuery } from '@/lib/hooks';
 import { AVAILABILITY, CANDIDATE_STATUS, DISTRICTS } from '@/lib/constants';
-import { cleanSearch, digits, fmtDate, normalizePhone } from '@/lib/utils';
+import { cleanSearch, digits, errMsg, fmtDate, normalizePhone, todayISO } from '@/lib/utils';
+import { exportExcel, exportPdf, type Row } from '@/lib/export';
 import {
-  Button, Empty, ErrorBox, Input, LinkButton, Loading, PageHeader, Pager, Select, Tabs,
+  Button, Empty, ErrorBox, Input, LinkButton, Loading, PageHeader, Pager, Select, Tabs, useToast,
 } from '@/components/ui';
 import { AvailabilityBadge, CandidateStatusBadge, CallOutcomeBadge, EmploymentBadge } from '@/components/badges';
 import { CallModal, PhoneLink } from '@/components/common';
 
 const PAGE = 20;
+
+const labelOf = (m: Record<string, { label: string }>, k: string) => m[k]?.label ?? k;
+const CAND_EXPORT = [
+  ['full_name', 'Full name'], ['national_id', 'National ID number'], ['gender', 'Gender'], ['date_of_birth', 'Date of birth'],
+  ['phone', 'Phone'], ['alt_phone', 'Alternative phone'], ['email', 'Email'], ['district', 'District'], ['town', 'Town / area'], ['address', 'Residential address'],
+  ['home_village', 'Home village'], ['village_headman', 'Village headman'], ['traditional_authority', 'T/A'], ['home_district', 'Home district'],
+  ['nok_name', 'Next of kin'], ['nok_phone', 'Next of kin phone'], ['nok_relationship', 'Relationship'],
+  ['status', 'Status'], ['application_nos', 'Application no.'], ['positions', 'Position(s) applied for'], ['latest_category', 'Job category'],
+  ['qualifications_text', 'Qualifications'], ['experience_text', 'Work experience'],
+  ['last_interview_date', 'Last interview'], ['last_interview_outcome', 'Interview outcome'], ['employee_no', 'Employee no.'], ['created_at', 'Registered'],
+].map(([key, label]) => ({ key, label }));
+const CAND_EXPORT_SELECT = CAND_EXPORT.map((c) => c.key).join(', ');
+const EMP_EXPORT = [
+  ['employee_no', 'Employee no.'], ['full_name', 'Full name'], ['phone', 'Phone'], ['alt_phone', 'Alternative phone'], ['email', 'Email'],
+  ['district', 'District'], ['town', 'Town / area'], ['company_name', 'Client company'], ['department_name', 'Department'], ['workplace_name', 'Workplace'],
+  ['job_position', 'Position'], ['assignment_type', 'Assignment'], ['assignment_start', 'Assignment start'], ['assignment_end', 'Assignment end'],
+  ['availability_status', 'Availability'], ['employment_status', 'Employment'], ['start_date', 'Start date'], ['qualifications_text', 'Qualifications'], ['experience_text', 'Work experience'],
+].map(([key, label]) => ({ key, label }));
+const EMP_EXPORT_SELECT = EMP_EXPORT.map((c) => c.key).join(', ');
+const PDF_KEYS = ['full_name', 'national_id', 'phone', 'district', 'status', 'positions', 'employee_no', 'company_name', 'job_position', 'availability_status', 'home_village', 'nok_name', 'nok_phone'];
 
 type CandRow = {
   id: string; full_name: string; phone: string; alt_phone: string | null; district: string | null; town: string | null;
@@ -42,6 +63,7 @@ function applyWords<T extends { or: (f: string) => T }>(q: T, text: string, colu
 function PeopleSearch() {
   const router = useRouter();
   const sp = useSearchParams();
+  const toastExport = useToast();
   const [tab, setTab] = useState(sp.get('tab') === 'employees' ? 'employees' : 'candidates');
   const [text, setText] = useState(sp.get('q') ?? '');
   const [showFilters, setShowFilters] = useState(false);
@@ -76,50 +98,84 @@ function PeopleSearch() {
     return (data ?? []) as { id: string; name: string }[];
   });
 
+  // One place that builds the filtered query, used by the list and by the export
+  const buildQuery = (select: string, from: number, to: number, withCount: boolean) => {
+    const opts = withCount ? { count: 'exact' as const } : undefined;
+    if (tab === 'candidates') {
+      let q = supabase.from('candidate_overview').select(select, opts).order('created_at', { ascending: false }).range(from, to);
+      q = applyWords(q, dText, ['search_text'], 'search_text');
+      if (status) q = q.eq('status', status);
+      if (district) q = q.ilike('district', district);
+      if (dPos.trim()) q = q.or(`positions.ilike.%${cleanSearch(dPos)}%,latest_category.ilike.%${cleanSearch(dPos)}%`);
+      if (dQual.trim()) q = q.ilike('qualifications_text', `%${cleanSearch(dQual)}%`);
+      if (dExp.trim()) q = q.ilike('experience_text', `%${cleanSearch(dExp)}%`);
+      return q;
+    }
+    let q = supabase.from('employee_overview').select(select, opts).order('full_name').range(from, to);
+    q = applyWords(q, dText, ['search_text'], 'search_text');
+    if (district) q = q.ilike('district', district);
+    if (company) q = q.eq('company_id', company);
+    if (dDept.trim()) q = q.ilike('department_name', `%${cleanSearch(dDept)}%`);
+    if (avail) q = q.eq('availability_status', avail);
+    if (empStatus) q = q.eq('employment_status', empStatus);
+    if (dQual.trim()) q = q.ilike('qualifications_text', `%${cleanSearch(dQual)}%`);
+    if (dExp.trim()) q = q.ilike('experience_text', `%${cleanSearch(dExp)}%`);
+    return q;
+  };
+
   const result = useQuery(
     async () => {
       const from = page * PAGE;
-      if (tab === 'candidates') {
-        let q = supabase
-          .from('candidate_overview')
-          .select(
-            'id, full_name, phone, alt_phone, district, town, status, latest_position, application_nos, application_count, last_call_outcome, last_call_at, employee_id, employee_no, next_follow_up',
-            { count: 'exact' },
-          )
-          .order('created_at', { ascending: false })
-          .range(from, from + PAGE - 1);
-        q = applyWords(q, dText, ['search_text'], 'search_text');
-        if (status) q = q.eq('status', status);
-        if (district) q = q.ilike('district', district);
-        if (dPos.trim()) q = q.or(`positions.ilike.%${cleanSearch(dPos)}%,latest_category.ilike.%${cleanSearch(dPos)}%`);
-        if (dQual.trim()) q = q.ilike('qualifications_text', `%${cleanSearch(dQual)}%`);
-        if (dExp.trim()) q = q.ilike('experience_text', `%${cleanSearch(dExp)}%`);
-        const { data, error, count } = await q;
-        if (error) throw error;
-        return { rows: (data ?? []) as CandRow[], total: count ?? 0 };
-      }
-      let q = supabase
-        .from('employee_overview')
-        .select(
-          'id, employee_no, full_name, phone, district, town, company_name, company_id, department_name, job_position, availability_status, employment_status',
-          { count: 'exact' },
-        )
-        .order('full_name')
-        .range(from, from + PAGE - 1);
-      q = applyWords(q, dText, ['search_text'], 'search_text');
-      if (district) q = q.ilike('district', district);
-      if (company) q = q.eq('company_id', company);
-      if (dDept.trim()) q = q.ilike('department_name', `%${cleanSearch(dDept)}%`);
-      if (avail) q = q.eq('availability_status', avail);
-      if (empStatus) q = q.eq('employment_status', empStatus);
-      if (dQual.trim()) q = q.ilike('qualifications_text', `%${cleanSearch(dQual)}%`);
-      if (dExp.trim()) q = q.ilike('experience_text', `%${cleanSearch(dExp)}%`);
-      const { data, error, count } = await q;
+      const select = tab === 'candidates'
+        ? 'id, full_name, phone, alt_phone, district, town, status, latest_position, application_nos, application_count, last_call_outcome, last_call_at, employee_id, employee_no, next_follow_up'
+        : 'id, employee_no, full_name, phone, district, town, company_name, company_id, department_name, job_position, availability_status, employment_status';
+      const { data, error, count } = await buildQuery(select, from, from + PAGE - 1, true);
       if (error) throw error;
-      return { rows: (data ?? []) as EmpRow[], total: count ?? 0 };
+      return { rows: (data ?? []) as unknown as (CandRow[] & EmpRow[]), total: count ?? 0 };
     },
     [tab, page, dText, status, district, dPos, dQual, dExp, company, dDept, avail, empStatus],
   );
+
+  const [exporting, setExporting] = useState<'' | 'xlsx' | 'pdf'>('');
+  const doExport = async (kind: 'xlsx' | 'pdf') => {
+    setExporting(kind);
+    try {
+      const cols = tab === 'candidates' ? CAND_EXPORT : EMP_EXPORT;
+      const select = tab === 'candidates' ? CAND_EXPORT_SELECT : EMP_EXPORT_SELECT;
+      const all: Row[] = [];
+      for (let from = 0; from < 20000; from += 1000) {
+        const { data, error } = await buildQuery(select, from, from + 999, false);
+        if (error) throw error;
+        const rows = (data ?? []) as unknown as Row[];
+        all.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      if (!all.length) { setExporting(''); return toastExport.error('Nothing to export for this search.'); }
+      const shaped = all.map((r) => {
+        const o: Row = { ...r };
+        if (tab === 'candidates') {
+          o.status = labelOf(CANDIDATE_STATUS, String(r.status ?? ''));
+          o.date_of_birth = r.date_of_birth ? fmtDate(String(r.date_of_birth)) : '';
+          o.created_at = r.created_at ? fmtDate(String(r.created_at)) : '';
+          o.last_interview_date = r.last_interview_date ? fmtDate(String(r.last_interview_date)) : '';
+        } else {
+          o.start_date = r.start_date ? fmtDate(String(r.start_date)) : '';
+          o.availability_status = labelOf(AVAILABILITY, String(r.availability_status ?? ''));
+        }
+        return o;
+      });
+      const name = `${tab}-${todayISO()}`;
+      const title = tab === 'candidates' ? 'Candidates and their details' : 'Employees and their details';
+      const sub = `${shaped.length} record(s)${activeFilters || text ? ' matching the current search and filters' : ''}. Criminal-record and health details are never exported.`;
+      if (kind === 'xlsx') await exportExcel(name, title, cols, shaped);
+      else await exportPdf(name, title, cols.filter((c) => PDF_KEYS.includes(c.key)), shaped, sub);
+      await supabase.rpc('log_event', { p_action: 'EXPORT', p_table: tab, p_note: `${shaped.length} ${tab} exported as ${kind}` });
+      toastExport.success(`Exported ${shaped.length} record(s)`);
+    } catch (e) {
+      toastExport.error(errMsg(e));
+    }
+    setExporting('');
+  };
 
   const switchTab = (k: string) => {
     setTab(k);
@@ -138,6 +194,8 @@ function PeopleSearch() {
         subtitle="Every person who has attended an interview has one permanent profile. Search by name, phone, application or employee number, village, headman, T/A, location, job or qualification."
         actions={
           <>
+            <Button variant="secondary" loading={exporting === 'xlsx'} onClick={() => void doExport('xlsx')}><FileSpreadsheet className="h-4 w-4" /> Excel</Button>
+            <Button variant="secondary" loading={exporting === 'pdf'} onClick={() => void doExport('pdf')}><FileText className="h-4 w-4" /> PDF</Button>
             <LinkButton href="/people/candidates/new"><UserPlus className="h-4 w-4" /> Add candidate</LinkButton>
             <LinkButton href="/people/employees/new" variant="secondary">Register employee</LinkButton>
           </>

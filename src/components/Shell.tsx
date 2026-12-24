@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  ArrowRightLeft, BarChart3, Bell, Building2, LayoutDashboard, LogOut, Menu, Phone, Search, UserCheck, Users, X,
+  ArrowRightLeft, BarChart3, Bell, Building2, DatabaseBackup, KeyRound, LayoutDashboard, LogOut, Menu, Phone, Search, UserCheck, Users, X,
 } from 'lucide-react';
 import { InstallButton } from './pwa';
 import { useAuth } from '@/lib/auth';
@@ -28,6 +28,23 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [q, setQ] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [backupDue, setBackupDue] = useState<number | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); searchRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    if (!isManagement) return;
+    void supabase.rpc('last_backup_at').then(({ data, error }) => {
+      if (error) return;
+      setBackupDue(data ? Math.floor((Date.now() - new Date(data as string).getTime()) / 86400000) : 999);
+    });
+  }, [isManagement]);
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
@@ -142,9 +159,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <form onSubmit={submitSearch} className="relative min-w-0 flex-1 sm:max-w-md" role="search">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              ref={searchRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search name, phone, ID, location..."
+              placeholder="Search name, phone, ID, location...  ( / )"
               aria-label="Search people"
               className="input pl-9"
             />
@@ -159,12 +177,21 @@ export function Shell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
+            <Link href="/account" aria-label="My account" title="My account and password" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+              <KeyRound className="h-5 w-5" />
+            </Link>
             <button onClick={signOut} className="btn-ghost btn-sm" title="Sign out">
               <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </header>
+        {isManagement && backupDue !== null && backupDue >= 7 && path !== '/reports/backup' && (
+          <Link href="/reports/backup" className="flex items-center justify-center gap-2 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-900 hover:bg-amber-100">
+            <DatabaseBackup className="h-4 w-4 shrink-0" />
+            {backupDue >= 999 ? 'No backup has been taken yet.' : `Last backup was ${backupDue} days ago.`} Tap to download one.
+          </Link>
+        )}
         <main className="mx-auto w-full max-w-7xl flex-1 px-3 pb-28 pt-5 sm:px-5 sm:pb-8 sm:pt-6">{children}</main>
       </div>
     </div>

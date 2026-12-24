@@ -12,6 +12,7 @@ export default function ReportsLayout({ children }: { children: React.ReactNode 
       ? [
           { href: '/reports/users', label: 'Users' },
           { href: '/reports/audit', label: 'Audit log' },
+          { href: '/reports/backup', label: 'Backup' },
         ]
       : []),
     { href: '/reports/protection', label: 'Data protection & backups' },

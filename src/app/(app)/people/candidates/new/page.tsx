@@ -8,11 +8,14 @@ import { useAuth } from '@/lib/auth';
 import { DISTRICTS, JOB_CATEGORIES, POSITIONS } from '@/lib/constants';
 import { errMsg, normalizePhone, todayISO } from '@/lib/utils';
 import { uploadDocument, validateFile } from '@/lib/storage';
+import { readIdNumber } from '@/lib/ocr';
+import { DocSlot, packFiles } from '@/components/doc-capture';
 import { IdPhotoPicker } from '@/components/id-photo';
 import { Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, useToast } from '@/components/ui';
 
 type Qual = { kind: 'academic' | 'professional' | 'experience'; title: string; institution: string; period: string };
 const QUAL_LABEL = { academic: 'Academic qualification', professional: 'Professional qualification' };
+const normId = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const YES_NO = { not_asked: 'Not asked yet', none: 'No', yes: 'Yes', not_disclosed: 'Prefers not to say' };
 
 function NewCandidate() {
@@ -21,7 +24,7 @@ function NewCandidate() {
   const toast = useToast();
   const { user } = useAuth();
   const [f, setF] = useState({
-    full_name: '', gender: '', date_of_birth: '', phone: '', alt_phone: '', email: '', district: '', town: '', address: '',
+    full_name: '', national_id: '', gender: '', date_of_birth: '', phone: '', alt_phone: '', email: '', district: '', town: '', address: '',
     position: '', job_category: '', applied_on: todayISO(), hr_comments: '',
     interview_date: '', outcome: 'pending', interviewer: '', interview_comments: '',
     home_village: '', village_headman: '', traditional_authority: '', home_district: '',
@@ -32,13 +35,30 @@ function NewCandidate() {
     { kind: 'academic', title: '', institution: '', period: '' },
     { kind: 'experience', title: '', institution: '', period: '' },
   ]);
-  const [cv, setCv] = useState<File | null>(null);
+  const [cvs, setCvs] = useState<File[]>([]);
+  const [certs, setCerts] = useState<File[]>([]);
+  const [letters, setLetters] = useState<File[]>([]);
+  const [forms, setForms] = useState<File[]>([]);
+  const [reading, setReading] = useState(false);
+  const [autoId, setAutoId] = useState(false);
   const [idFront, setIdFront] = useState<File | null>(null);
   const [idBack, setIdBack] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dupId, setDupId] = useState<string | null>(null);
+  const [dupKind, setDupKind] = useState<'phone' | 'id'>('phone');
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const autoRead = async (file: File | null) => {
+    if (!file || f.national_id.trim()) return;
+    setReading(true);
+    const n = await readIdNumber(file);
+    setReading(false);
+    if (n) {
+      setF((p) => (p.national_id.trim() ? p : { ...p, national_id: n }));
+      setAutoId(true);
+    }
+  };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -54,10 +74,11 @@ function NewCandidate() {
     if (f.health_complications === 'yes' && !f.health_details.trim()) e.health_details = 'Give details of the health complication.';
     if (!f.position.trim()) e.position = 'Enter the position applied for.';
     if (f.interview_date && f.interview_date > todayISO() && f.outcome !== 'pending') e.outcome = 'A future interview can only be "Pending".';
-    if (cv) {
-      const p = validateFile(cv);
-      if (p) e.cv = p;
+    for (const fl of [...cvs, ...certs, ...letters, ...forms]) {
+      const p = validateFile(fl);
+      if (p) { e.docs = `${fl.name}: ${p}`; break; }
     }
+    if (f.national_id && normId(f.national_id).length < 6) e.national_id = 'This looks too short. Check the ID number on the card.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -69,7 +90,7 @@ function NewCandidate() {
     setBusy(true);
     const { data, error } = await supabase.rpc('register_candidate', {
       p_candidate: {
-        full_name: f.full_name, gender: f.gender, date_of_birth: f.date_of_birth, phone: f.phone, alt_phone: f.alt_phone,
+        full_name: f.full_name, national_id: f.national_id, gender: f.gender, date_of_birth: f.date_of_birth, phone: f.phone, alt_phone: f.alt_phone,
         email: f.email, district: f.district, town: f.town, address: f.address,
         home_village: f.home_village, village_headman: f.village_headman, traditional_authority: f.traditional_authority,
         home_district: f.home_district, nok_name: f.nok_name, nok_phone: f.nok_phone, nok_relationship: f.nok_relationship,
@@ -84,27 +105,32 @@ function NewCandidate() {
     });
     if (error) {
       setBusy(false);
-      const m = error.message.match(/DUPLICATE:([0-9a-f-]{36})/);
+      const m = error.message.match(/DUPLICATE(_ID)?:([0-9a-f-]{36})/);
       if (m) {
-        setDupId(m[1]);
+        setDupId(m[2]);
+        setDupKind(m[1] ? 'id' : 'phone');
         return;
       }
       return toast.error(errMsg(error));
     }
     const id = data as string;
-    if (user && (cv || idFront || idBack)) {
+    if (user && (cvs.length || certs.length || letters.length || forms.length || idFront || idBack)) {
       const failed: string[] = [];
-      const jobs: [File | null, string, string][] = [
-        [idFront, 'National ID (front)', 'National ID front'],
-        [idBack, 'National ID (back)', 'National ID back'],
-        [cv, 'CV', 'CV'],
+      const jobs: [File[], string, string][] = [
+        [idFront ? [idFront] : [], 'National ID (front)', 'National ID front'],
+        [idBack ? [idBack] : [], 'National ID (back)', 'National ID back'],
+        [await packFiles(cvs, 'CV'), 'CV', 'CV'],
+        [await packFiles(certs, 'Certificates'), 'Certificate', 'Certificates'],
+        [await packFiles(letters, 'Application-letter'), 'Application letter', 'Application letter'],
+        [await packFiles(forms, 'Contact-form'), 'Contact form', 'Contact form'],
       ];
-      for (const [file, type, label] of jobs) {
-        if (!file) continue;
-        try {
-          await uploadDocument(file, type, { candidate_id: id }, user.id);
-        } catch (e) {
-          failed.push(`${label}: ${errMsg(e)}`);
+      for (const [list, type, label] of jobs) {
+        for (const file of list) {
+          try {
+            await uploadDocument(file, type, { candidate_id: id }, user.id);
+          } catch (e) {
+            failed.push(`${label}: ${errMsg(e)}`);
+          }
         }
       }
       if (failed.length) {
@@ -125,7 +151,7 @@ function NewCandidate() {
 
       {dupId && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
-          <p className="font-medium">This phone number is already registered.</p>
+          <p className="font-medium">{dupKind === 'id' ? 'This national ID number is already registered.' : 'This phone number is already registered.'}</p>
           <p className="mt-1">
             To avoid duplicate records, open the existing profile and add a new application there.{' '}
             <Link href={`/people/candidates/${dupId}?addApplication=1&position=${encodeURIComponent(f.position)}`} className="font-semibold underline">
@@ -218,8 +244,14 @@ function NewCandidate() {
           Take a photo of the national ID, front and back, with the phone camera. The photos are kept in the private document store and only SLS staff can open them.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <IdPhotoPicker label="Front of ID" file={idFront} onChange={setIdFront} />
-          <IdPhotoPicker label="Back of ID" file={idBack} onChange={setIdBack} />
+          <IdPhotoPicker label="Front of ID" file={idFront} onChange={(fl) => { setIdFront(fl); void autoRead(fl); }} />
+          <IdPhotoPicker label="Back of ID" file={idBack} onChange={(fl) => { setIdBack(fl); void autoRead(fl); }} />
+        </div>
+        <div className="mt-4 max-w-sm">
+          <Field label="National ID number" error={errors.national_id}
+            hint={reading ? 'Reading the number from the photo…' : autoId ? 'Read from the photo. Please check it against the card.' : 'Type it, or take the photo and it is read for you. Each ID can be registered once.'}>
+            <Input value={f.national_id} onChange={(e) => { setAutoId(false); set('national_id')(e); }} className="font-mono uppercase tracking-wider" autoComplete="off" />
+          </Field>
         </div>
       </Card>
 
@@ -238,13 +270,21 @@ function NewCandidate() {
           <Field label="Date of application">
             <Input type="date" max={todayISO()} value={f.applied_on} onChange={set('applied_on')} />
           </Field>
-          <Field label="CV (optional)" error={errors.cv} hint="PDF, image or Word file, up to 10 MB.">
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} className="input" />
-          </Field>
           <Field label="HR comments" className="sm:col-span-2">
             <Textarea phrases="hr" value={f.hr_comments} onChange={set('hr_comments')} />
           </Field>
         </div>
+      </Card>
+
+      <Card title="Documents (where available)">
+        <p className="mb-3 text-sm text-slate-600">Take a photo of each paper with the phone camera, or choose a file. Several photos of one paper are saved together as one PDF.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DocSlot label="CV" hint="One document" files={cvs} onChange={setCvs} multi />
+          <DocSlot label="Certificates" hint="Add a page for each certificate" files={certs} onChange={setCerts} multi />
+          <DocSlot label="Application letter" files={letters} onChange={setLetters} multi />
+          <DocSlot label="Contact form" files={forms} onChange={setForms} multi />
+        </div>
+        {errors.docs && <p className="mt-2 text-xs text-red-600">{errors.docs}</p>}
       </Card>
 
       <Card title="Interview (optional)">
